@@ -12,12 +12,11 @@ import markdownit from 'markdown-it'
 import taskLists from 'markdown-it-task-lists'
 import katex from 'katex'
 import {
-  mermaidmarkdownplugin,
-  enhancemermaidinroot,
-  MermaidExtension,
-  detectmermaid,
-  formatmermaidforpaste,
-} from './mermaid-support.js'
+  svgmarkdownplugin,
+  enhancesvginroot,
+  detectsvg,
+  formatsvgforpaste,
+} from './svg-support.js'
 import Link from '@tiptap/extension-link'
 import Image from '@tiptap/extension-image'
 import {
@@ -279,7 +278,7 @@ const chatmd = markdownit({
   typographer: true
 })
   .use(chatkatexplugin, { throwOnError: false })
-  .use(mermaidmarkdownplugin)
+  .use(svgmarkdownplugin)
   .use(taskLists)
   .use(mark_plugin)
   .use(cite_plugin)
@@ -317,8 +316,8 @@ export function renderchatmarkdown(text) {
   return chatmd.render(normalized)
 }
 
-export async function enhancemermaid(root) {
-  return enhancemermaidinroot(root)
+export function enhancesvg(root) {
+  return enhancesvginroot(root)
 }
 
 // detect if clipboard or pasted text is a latex formula --------------------
@@ -541,13 +540,12 @@ export {
   InlineMath,
   BlockMath,
   detectlatex,
-  detectmermaid,
-  formatmermaidforpaste,
+  detectsvg,
+  formatsvgforpaste,
   Link,
   NoteLink,
   Image,
   ResizableImage,
-  MermaidExtension,
   CMEditorView,
   CMEditorState,
   CMStateField,

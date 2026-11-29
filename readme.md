@@ -1,6 +1,6 @@
 # mushnote
 
-collaborative markdown notes on disk, real-time multi-user editing, and a built-in gemini agent—running natively in your browser via a lightweight chrome extension (`chrome-extension/`) where each note and ai web search lives in its own `"mushnote"` browser tab (`/editor/<path>`).
+collaborative markdown notes on disk, real-time multi-user editing, and a built-in gemini agent—running natively in your browser via a lightweight browser extension (`extension/`) where each note and ai web search lives in its own `"mushnote"` browser tab (`/editor/<path>`).
 
 self-host for a **small group** — a couple, roommates, close friends — on one machine. not a thousand-user saas.
 
@@ -64,6 +64,7 @@ self-host for a **small group** — a couple, roommates, close friends — on on
 | ![api_request](resources/icons/tools/tool-api-request.png) | `api_request` | http GET/POST/PUT/PATCH/DELETE for json or form apis; optional save response to vault |
 | ![eval_js](resources/icons/tools/tool-eval-js.png) | `eval_js` | execute sandboxed javascript for math, dates, timezones, data transformations, or calculations |
 | ![notify](resources/icons/tools/tool-notify.png) | `notify` | send a push notification to user devices (optional title, body, and note link) |
+| ![print](resources/icons/tools/tool-print.png) | `print` | print a vault note or export to pdf (`user-dialogue`) |
 | ![archive_extract](resources/icons/tools/tool-archive-extract.png) | `archive_extract` | unpack a vault `.zip`, `.jar`, `.7z`, or `.rar` into a folder next to it |
 | ![textfile_read](resources/icons/tools/tool-textfile-read.png) | `textfile_read` | read a text/code file; optional heading or line slice; `mode=outline` for headings only |
 | ![file_analyze](resources/icons/tools/tool-file-analyze.png) | `file_analyze` | load image/pdf/audio/video into gemini, or `mode=metadata` for size/dates/type |
@@ -80,7 +81,7 @@ self-host for a **small group** — a couple, roommates, close friends — on on
 **gemini 3.5 flash lite** (`backend/agent/`)  
 the agent runs a lot of turns: chat, tool calls, big file snippets, history compression. flash lite is built for **high volume at low cost** and still fast enough for day-to-day help. for a few people sharing notes, that matters more than the heaviest reasoning model.
 
-**chrome extension** (`chrome-extension/` for `web_search`, `web_read_page`, `tab_manage`, and side panel)  
+**browser extension** (`extension/` for `web_search`, `web_read_page`, `tab_manage`, and side panel)  
 instead of external scraping proxies, mushnote uses a lightweight chrome extension that runs searches and page reads in background tabs inside the `"mushnote"` tab group using your own browser session, returning clean, token-bounded markdown, and exposes the ai side panel on any external tab in the group.
 
 **on disk, not in a proprietary cloud**  
@@ -93,7 +94,7 @@ prices checked **2026-11-15**. vendors change these — verify on the linked pag
 | piece | free tier (what i use) | paid rate if you outgrow free | mushnote note |
 |-------|------------------------|-------------------------------|---------------|
 | **gemini 3.5 flash lite** ([pricing](https://ai.google.dev/gemini-api/docs/pricing)) | free input and output on the free tier in [ai studio](https://aistudio.google.com/) | **$0.30 / 1M** input, **$2.50 / 1M** output | default agent model; high-volume chat + tools |
-| **chrome extension** (`chrome-extension/`) | **$0** (local) | — | powers `web_search`, `web_read_page`, and `"mushnote"` tab grouping using your browser session |
+| **browser extension** (`extension/`) | **$0** (local) | — | powers `web_search`, `web_read_page`, and `"mushnote"` tab grouping using your browser session |
 | **youtube / yt-dlp + ffmpeg** | bundled via npm (`youtube-dl-exec`, `ffmpeg-static`) | — | no youtube data api key |
 | **mushnote itself** | **$0** (mit) | — | host on your pc or a small vps |
 
@@ -146,11 +147,11 @@ gemini:
 
 ### 2. chrome extension (required on desktop)
 
-mushnote uses a lightweight chrome extension (`chrome-extension/`) for desktop access, `"mushnote"` tab grouping, and live web search / page reading (`web_search`, `web_read_page`, `tab_manage`) using your own browser session.
+mushnote uses a lightweight browser extension (`extension/`) for desktop access, `"mushnote"` tab grouping, and live web search / page reading (`web_search`, `web_read_page`, `tab_manage`) using your own browser session.
 
 1. open `chrome://extensions` in chrome (or edge/brave).
 2. enable **developer mode** (top right).
-3. click **load unpacked** and select the `chrome-extension/` folder from this repo.
+3. click **load unpacked** (or **load temporary add-on** in firefox `about:debugging`) and select the `extension/` folder from this repo.
 4. visit your mushnote url once and log in—the extension will remember your origin automatically so clicking the toolbar icon toggles/focuses mushnote.
 
 ### 3. youtube (optional, no extra api)
@@ -276,7 +277,7 @@ ournotes.docdb.org {
 | `frontend/js/workspace/` | files tree, tabs, layout, login, preview |
 | `frontend/js/chat/` | assistant sidebar |
 | `frontend/js/editor/` | note open/close, selection, dragdrop |
-| `frontend/js/editor/rich/` | tiptap markdown editor + mermaid/math bundle |
+| `frontend/js/editor/rich/` | tiptap markdown editor + svg/math bundle |
 | `frontend/js/editor/plain/` | codemirror for code files |
 | `frontend/js/editor/collab/` | yjs sync, cursors, flash |
 | `frontend/js/editor/media/` | images and media viewer helpers |

@@ -156,10 +156,12 @@ async function boot() {
     loadaiinfo()
     await loadnotes()
 
-    // open note from /editor/<path> url if present --------------------
+    // open note from /editor/<path> url if present (preserve ?view=preview for bookmarks) --------------------
     const match = window.location.pathname.match(/^\/editor\/(.+)$/)
     if (match && match[1]) {
-      const targetid = decodeURIComponent(match[1])
+      const rawid = decodeURIComponent(match[1])
+      const ispreview = new URLSearchParams(window.location.search).get('view') === 'preview'
+      const targetid = ispreview && !rawid.startsWith('preview:') ? `preview:${rawid}` : rawid
       await opennote(targetid, { replacecurrent: true })
     }
   } catch (err) {

@@ -444,11 +444,14 @@ export function handleexternaldelete(vaultdir, historydir, noteid) {
 export function unliteralescapes(str) {
   if (typeof str !== 'string') return str
   if (!str.includes('\\')) return str
-  return str
-    .replace(/\\r\\n/g, '\n')
-    .replace(/\\n/g, '\n')
-    .replace(/\\r/g, '\n')
-    .replace(/\\t/g, '\t')
+  // never unescape inside $...$ or $$...$$ math spans, and only unescape \r\n (never bare \r like \rightarrow) --------------------
+  return str.split(/(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/g).map((part, idx) => {
+    if (idx % 2 === 1) return part
+    return part
+      .replace(/\\r\\n/g, '\n')
+      .replace(/\\n/g, '\n')
+      .replace(/\\t/g, '\t')
+  }).join('')
 }
 
 // find character bounds of target text with resilient matching fallbacks --------------------
@@ -765,6 +768,24 @@ export async function applydiff(vaultdir, historydir, noteid, options) {
       }
       await streaminsert(entry, bounds.from, texttoinsert, origin)
     } else if (mode === 'append') {
+      if (target) {
+        const bounds = findtargetbounds(current, target)
+        if (!bounds) {
+          throw new Error(`target text not found in note: "${target.slice(0, 40)}"`)
+        }
+        let insertpos = bounds.to
+        let texttoinsert = replacement
+        if (current[bounds.to] === '\n') {
+          insertpos = bounds.to + 1
+          if (!texttoinsert.endsWith('\n')) {
+            texttoinsert = `${texttoinsert}\n`
+          }
+        } else if (!texttoinsert.startsWith('\n') && !texttoinsert.startsWith(' ')) {
+          texttoinsert = `\n${texttoinsert}`
+        }
+        await streaminsert(entry, insertpos, texttoinsert, origin)
+        continue
+      }
       const text = replacement || ''
       let separator = ''
       if (current.length > 0) {

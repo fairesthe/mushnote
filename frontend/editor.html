@@ -244,6 +244,13 @@
                 <input type="password" id="setting-new-pwd" class="settings-input" placeholder="new password" autocomplete="new-password">
               </div>
 
+              <div class="settings-field">
+                <label class="settings-checkbox-wrap">
+                  <input type="checkbox" id="setting-allow-mobile-relay">
+                  <span>allow other users to access browser for mobile search</span>
+                </label>
+              </div>
+
               <div id="setting-admin-role-wrap" class="settings-field hidden">
                 <label class="settings-checkbox-wrap">
                   <input type="checkbox" id="setting-user-is-admin">
@@ -354,6 +361,7 @@
             <button type="button" class="toolbar-btn" data-action="redo" data-tip="redo (ctrl+y)"><img class="toolbar-btn-icon" src="/resources/icons/toolbar/redo.png" alt="redo"></button>
           </div>
           <div class="toolbar-spacer"></div>
+          <button type="button" id="btn-print-note" class="toolbar-btn" data-tip="print"><img class="toolbar-btn-icon" src="/resources/icons/toolbar/print.png" alt="print"></button>
           <button type="button" id="btn-view-raw" class="toolbar-btn" data-tip="view raw"><img class="toolbar-btn-icon" src="/resources/icons/toolbar/view-raw.png" alt="view raw"></button>
           <button type="button" id="btn-editor-history" class="toolbar-btn toolbar-btn-history" data-tip="revision history"><img class="toolbar-btn-icon" src="/resources/icons/general/history.png" alt="history"></button>
         </div>

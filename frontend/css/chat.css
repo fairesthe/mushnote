@@ -200,33 +200,33 @@
   color: inherit;
 }
 
-.mermaid-figure {
+.svg-figure {
   margin: 10px 0;
-  background-color: #0c0c0c;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 8px 10px 2px;
-  width: fit-content;
-  max-width: 100%;
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  width: 100%;
+  max-width: 280px;
   box-sizing: border-box;
   overflow-x: auto;
 }
 
-.mermaid-diagram-shell {
+.svg-diagram-shell {
   overflow-x: auto;
   padding: 4px 2px 6px;
 }
 
-.mermaid-diagram-shell svg,
-.mermaid-editor-diagram svg {
+.svg-diagram-shell svg,
+.svg-editor-diagram svg,
+.svg-diagram svg {
   max-width: 100%;
   height: auto;
   display: block;
   margin: 0 auto;
 }
 
-.mermaid-diagram.mermaid-error,
-.mermaid-editor-diagram.mermaid-error {
+.svg-diagram.svg-error,
+.svg-editor-diagram.svg-error {
   min-height: 1.5em;
   color: #c96;
   font-size: 12px;
@@ -235,9 +235,36 @@
   border-radius: 6px;
 }
 
-.mermaid-figure .mermaid-block-actions {
+.svg-figure .svg-block-actions {
   margin-top: 0;
   margin-bottom: 2px;
+}
+
+.svg-visualizing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 10px;
+  font-size: 12px;
+  color: var(--muted-color, #999999);
+  user-select: none;
+  animation: svg-viz-pulse 1.4s ease-in-out infinite;
+}
+
+.svg-visualizing-icon {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  display: block;
+}
+
+@keyframes svg-viz-pulse {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 /* copy button under code blocks and latex in chat -------------------- */

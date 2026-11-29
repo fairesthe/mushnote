@@ -19,8 +19,8 @@ import { updatetogglebuttons, ensureaidraweropen } from '../workspace/layout.js'
 import {
   renderchatmarkdown,
   enhancechatcites,
-  enhancemermaid,
-  formatmermaidforpaste,
+  enhancesvg,
+  formatsvgforpaste,
 } from '../editor/rich/tiptap.bundle.js'
 
 // dom elements for ai assistant --------------------
@@ -667,6 +667,7 @@ const tooliconmap = {
   api_request: '/resources/icons/tools/tool-api-request.png',
   eval_js: '/resources/icons/tools/tool-eval-js.png',
   notify: '/resources/icons/tools/tool-notify.png',
+  print: '/resources/icons/tools/tool-print.png',
   textfile_edit_diff: '/resources/icons/tools/tool-textfile-edit-diff.png',
   textfile_history: '/resources/icons/tools/tool-textfile-history.png'
 }
@@ -844,6 +845,11 @@ export function formattoolmeta(call) {
     }
   }
 
+  if (name === 'print') {
+    const filename = args.path || args.file_path || args.note_id || 'note'
+    return { icon, label: `printed ${filename}`, colorclass: 'tool-badge-view' }
+  }
+
   return { icon, label: `used ${name}`, colorclass: 'tool-badge-generic' }
 }
 
@@ -942,6 +948,10 @@ export function formattoolstatustext(call) {
   }
   if (name === 'notify') {
     return args.user ? `sending notification to ${args.user}...` : 'sending notification...'
+  }
+  if (name === 'print') {
+    const filename = args.path || args.file_path || args.note_id
+    return filename ? `preparing to print ${filename}...` : 'preparing print dialog...'
   }
 
   return 'working...'
@@ -1128,7 +1138,7 @@ export function attachblockcopyactions(bubbleel) {
       const codeel = pre.querySelector('code')
       const code = codeel ? codeel.textContent : pre.textContent
       const lang = codeel?.className?.match(/language-(\S+)/)?.[1]?.toLowerCase()
-      if (lang === 'mermaid') return formatmermaidforpaste(code) || code
+      if (lang === 'svg') return formatsvgforpaste(code) || code
       return code
     })
     pre.insertAdjacentElement('afterend', actions)
@@ -1163,7 +1173,7 @@ function applychatmarkdownto(el, text) {
   if (!el) return
   el.innerHTML = renderchatmarkdown(text)
   attachblockcopyactions(el)
-  enhancemermaid(el).catch(() => { })
+  enhancesvg(el)
   enhancechatcites(el).catch(() => { })
 }
 
@@ -1455,10 +1465,15 @@ export async function senduserprompt(text) {
         let donedata = null
         let liveontoolstatus = false
 
-        // clean all tags and unclosed tags in progress --------------------
+        // clean all tags and unclosed tags in progress outside fenced code blocks --------------------
         function sanitizestreamtext(str) {
           if (!str) return ''
-          return str.replace(/<\/?[a-zA-Z0-9_\-:]+(?:\s+[^>]*)?>/gi, '').replace(/<[a-zA-Z0-9_\-:]*$/i, '')
+          return str.split(/(```[\s\S]*?(?:```|$))/g).map((part, idx) => {
+            if (idx % 2 === 1) return part
+            return part
+              .replace(/<\/?[a-zA-Z0-9_\-:]+(?:\s+[^>]*)?>/gi, '')
+              .replace(/<[a-zA-Z0-9_\-:]*$/i, '')
+          }).join('')
         }
 
         let rawreplytext = ''
@@ -1638,6 +1653,14 @@ export async function senduserprompt(text) {
           }
 
           // if ai generated a new file or opened a file for user open it in a new tab --------------------
+          const printtargets = new Set(
+            finaltools
+              .filter(c => c.name === 'print' && String(c.args?.target || 'user-dialogue').toLowerCase() === 'user-dialogue')
+              .map(c => String(c.args?.path || c.args?.file_path || c.args?.note_id || '').toLowerCase())
+              .filter(Boolean)
+          )
+          const openedinthisloop = new Set()
+
           for (const call of finaltools) {
             const isnewfile = call.name === 'textfile_create'
             const isuseropen = (call.name === 'tab_manage' && String(call.args?.action || 'open').toLowerCase() === 'open')
@@ -1674,9 +1697,30 @@ export async function senduserprompt(text) {
             if (isnewfile && targetfileid) {
               marksessioncreated(targetfileid)
             }
+            const ismediaasset = targetfileid && (/\.svg$/i.test(targetfileid) || targetfileid.startsWith('media/'))
             if ((isnewfile || isuseropen || (call.name === 'youtube_video' && String(call.args?.action || '').toLowerCase() === 'download')) && targetfileid) {
               await loadnotes()
-              await opennote(targetfileid, { newtab: true, force: true })
+              if (isuseropen || !ismediaasset) {
+                const shouldprint = printtargets.has(targetfileid.toLowerCase())
+                openedinthisloop.add(targetfileid.toLowerCase())
+                await opennote(targetfileid, {
+                  newtab: true,
+                  force: true,
+                  print: shouldprint,
+                  background: !isuseropen && !shouldprint
+                })
+              }
+            }
+            if (call.name === 'print' && targetfileid) {
+              const printtarget = String(call.args?.target || 'user-dialogue').toLowerCase()
+              if (printtarget === 'user-dialogue') {
+                if (isnoteidmatch(state.activenoteid, targetfileid)) {
+                  window.print()
+                } else if (!openedinthisloop.has(targetfileid.toLowerCase())) {
+                  openedinthisloop.add(targetfileid.toLowerCase())
+                  await opennote(targetfileid, { newtab: true, force: true, print: true })
+                }
+              }
             }
 
             // close tabs and safely adjust folder view if file or folder was deleted --------------------

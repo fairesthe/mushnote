@@ -186,8 +186,31 @@ export async function uploadfiletovault(file, folder = '') {
 export async function uploadimagefiletovault(file, folder = 'media') {
   const normfolder = String(folder ?? 'media').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
   const rawname = imageuploadbasename(file)
-  const filename = rawname ? `${rawname}-${Date.now()}.webp` : `${Date.now()}.webp`
+  const issvg = file?.type === 'image/svg+xml' || /\.svg$/i.test(file?.name || '')
+  const ext = issvg ? 'svg' : 'webp'
+  const filename = rawname ? `${rawname}-${Date.now()}.${ext}` : `${issvg ? 'svg-' : ''}${Date.now()}.${ext}`
   const uploadpath = normfolder ? `${normfolder}/${filename}` : filename
+
+  if (issvg) {
+    return withuploadui('uploading svg...', async ({ signal, setprogress }) => {
+      setprogress(25)
+      const svgtext = await file.text()
+      if (signal.aborted) throw new DOMException('aborted', 'AbortError')
+      const dataurl = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgtext)))}`
+      const res = await uploaddataurl(uploadpath, dataurl, {
+        signal,
+        onprogress: (pct) => setprogress(25 + Math.round(pct * 0.75))
+      })
+      const savedpath = res.path || uploadpath
+      return {
+        path: savedpath,
+        url: savedpath,
+        alt: rawname || 'svg',
+        name: filename,
+        mimeType: 'image/svg+xml'
+      }
+    })
+  }
 
   return withuploadui('compressing image...', async ({ signal, setlabel, setprogress }) => {
     setprogress(12)

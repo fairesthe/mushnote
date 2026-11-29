@@ -1,11 +1,13 @@
 import http from 'node:http'
+import os from 'node:os'
 import path from 'node:path'
 import fs from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import sevenBin from '7zip-bin'
 import express from 'express'
 import { WebSocketServer } from 'ws'
 import { loadconfig, saveconfig, getvaultpath, gethistorypath, getrootdir } from './core/config.js'
-import { initvault, getnotepath, listnotes, listfolders, readnote, deletenote, movenoteorfolder, createfolder, deletefolder, copynoteorfolder, getuniqueconflictpath, initsystemnotes, readuserpreferences, updateuserpreferences, normalizepreferences, audiofilepattern } from './vault/vault.js'
+import { initvault, getnotepath, listnotes, listfolders, readnote, deletenote, movenoteorfolder, createfolder, deletefolder, copynoteorfolder, getuniqueconflictpath, initsystemnotes, readuserpreferences, updateuserpreferences, normalizepreferences, resolveaccent, audiofilepattern } from './vault/vault.js'
 import { extractaudiocover } from './vault/audiocover.js'
 import { inithistory, getrevisionbyid, getfiletimeline, getevents, getnoteauthorship, getdeletednotes, gethourlytimeline } from './vault/history.js'
 import { getdoc, getdocifloaded, applydiff, restorenoterevision, handlesocket, migratedocentry, evictnotedoc, evictfolderdocs } from './sync/sync.js'
@@ -93,6 +95,50 @@ if (!fs.existsSync(vaultmediadir)) {
 app.use('/media', express.static(vaultmediadir))
 app.use('/vault/media', express.static(vaultmediadir))
 
+// serve svg with intrinsic dimensions from viewbox and user accent swap --------------------
+function servesvgfile(filepath, req, res) {
+  let svgtext = fs.readFileSync(filepath, 'utf8')
+  svgtext = svgtext.replace(/<svg\b([^>]*)>/i, (full, attrs) => {
+    const haswidth = /\bwidth\s*=/i.test(attrs)
+    const hasheight = /\bheight\s*=/i.test(attrs)
+    const vb = attrs.match(/\bviewBox\s*=\s*["']\s*[-+]?[\d.]+\s+[-+]?[\d.]+\s+([\d.]+)\s+([\d.]+)\s*["']/i)
+    if (!vb || (haswidth && hasheight)) return full
+    const extra = `${haswidth ? '' : ` width="${vb[1]}"`}${hasheight ? '' : ` height="${vb[2]}"`}`
+    return `<svg${attrs}${extra}>`
+  })
+
+  let basehex = typeof req.query.accent === 'string' && /^#[0-9a-f]{6}$/i.test(req.query.accent.trim())
+    ? req.query.accent.trim()
+    : ''
+  if (!basehex) {
+    const session = getsession(extracttoken(req))
+    if (session?.user_id) {
+      const prefs = readuserpreferences(vaultdir, session.user_id)
+      const resolved = resolveaccent(prefs)
+      if (/^#[0-9a-f]{6}$/i.test(resolved)) basehex = resolved
+    }
+  }
+
+  if (basehex) {
+    const mixhex = (hex, target, weight) => {
+      const n = parseInt(hex.slice(1), 16)
+      const r = Math.round(((n >> 16) & 255) * (1 - weight) + target * weight)
+      const g = Math.round(((n >> 8) & 255) * (1 - weight) + target * weight)
+      const b = Math.round((n & 255) * (1 - weight) + target * weight)
+      return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`
+    }
+    const lighthex = mixhex(basehex, 255, 0.3)
+    const darkhex = mixhex(basehex, 0, 0.3)
+    svgtext = svgtext
+      .replace(/#10b981\b/gi, basehex)
+      .replace(/#34d399\b/gi, lighthex)
+      .replace(/#059669\b/gi, darkhex)
+  }
+
+  res.setHeader('Content-Type', 'image/svg+xml')
+  return res.send(svgtext)
+}
+
 // serve vault files for browser preview and relative assets --------------------
 app.use('/preview', (req, res, next) => {
   const rawpath = decodeURIComponent(req.path).replace(/^\/+/, '')
@@ -103,6 +149,9 @@ app.use('/preview', (req, res, next) => {
   }
   if (normpath.startsWith('system/') || normpath === 'system') {
     return res.status(403).send('access to system folder is restricted')
+  }
+  if (/\.svg$/i.test(fullpath) && fs.existsSync(fullpath)) {
+    return servesvgfile(fullpath, req, res)
   }
   express.static(vaultdir, { dotfiles: 'ignore' })(req, res, next)
 })
@@ -169,6 +218,53 @@ registerv1routes(app, {
 })
 
 // auth routes --------------------
+// extension version and zip download --------------------
+function readextensionversion() {
+  try {
+    const manifestpath = path.join(rootdir, 'extension', 'manifest.json')
+    const raw = fs.readFileSync(manifestpath, 'utf8')
+    const parsed = JSON.parse(raw)
+    return String(parsed.version || '0.0.0')
+  } catch {
+    return '0.0.0'
+  }
+}
+
+app.get('/api/extension/version', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store')
+  res.json({ version: readextensionversion() })
+})
+
+app.get('/api/extension/download', async (req, res) => {
+  const version = readextensionversion()
+  const safeversion = version.replace(/[^0-9a-zA-Z._-]/g, '') || '0.0.0'
+  const extdir = path.join(rootdir, 'extension')
+  if (!fs.existsSync(extdir)) {
+    return res.status(404).json({ error: 'extension directory not found' })
+  }
+  const zippath = path.join(os.tmpdir(), `mushnote-extension-${safeversion}.zip`)
+  try {
+    if (!fs.existsSync(zippath)) {
+      await new Promise((resolve, reject) => {
+        const proc = spawn(sevenBin.path7za, ['a', '-tzip', '-y', '-bso0', '-bsp0', zippath, '*'], {
+          cwd: extdir,
+          windowsHide: true
+        })
+        let stderr = ''
+        proc.stderr.on('data', (d) => { stderr += d.toString() })
+        proc.on('error', reject)
+        proc.on('close', (code) => {
+          if (code === 0) resolve()
+          else reject(new Error(stderr.trim() || `7za exited ${code}`))
+        })
+      })
+    }
+    res.download(zippath, `mushnote-extension-v${safeversion}.zip`)
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'failed to package extension' })
+  }
+})
+
 app.get('/api/auth/users', (req, res) => {
   const conf = loadconfig()
   const users = (conf.users || []).map(u => {
@@ -634,6 +730,9 @@ app.get('/api/raw', (req, res) => {
   if (/\.pdf$/i.test(filepath)) {
     res.setHeader('Content-Type', 'application/pdf')
     res.setHeader('Content-Disposition', 'inline')
+  }
+  if (/\.svg$/i.test(filepath)) {
+    return servesvgfile(filepath, req, res)
   }
   res.sendFile(filepath)
 })
@@ -1140,22 +1239,46 @@ function parseclientinfo(req) {
   return `${os}, ${device}, ${browser}`
 }
 
-// pending browser extension fetch requests --------------------
+// pending browser extension fetch requests and desktop-to-mobile relay sockets --------------------
 const pendingbrowserfetches = new Map()
+const extensionrelays = new Map()
 let browserfetchseq = 0
 
-app.post('/api/agent/browser-result', (req, res) => {
-  const { requestId, ok, data, error } = req.body || {}
+function resolvebrowserresult(requestId, ok, data, error) {
   const entry = pendingbrowserfetches.get(requestId)
-  if (!entry) {
-    return res.status(404).json({ error: 'request not found or timed out' })
-  }
+  if (!entry) return false
   pendingbrowserfetches.delete(requestId)
   clearTimeout(entry.timer)
   if (ok) {
     entry.resolve(data)
   } else {
     entry.reject(new Error(error || 'browser fetch failed'))
+  }
+  return true
+}
+
+function pickextensionrelay(userid) {
+  const own = extensionrelays.get(userid)
+  if (own) {
+    for (const ws of own) {
+      if (ws.readyState === 1) return ws
+    }
+  }
+  for (const [otherid, sockets] of extensionrelays.entries()) {
+    if (otherid === userid) continue
+    const prefs = normalizepreferences(readuserpreferences(vaultdir, otherid) || {})
+    if (!prefs['allow-mobile-relay']) continue
+    for (const ws of sockets) {
+      if (ws.readyState === 1) return ws
+    }
+  }
+  return null
+}
+
+app.post('/api/agent/browser-result', (req, res) => {
+  const { requestId, ok, data, error } = req.body || {}
+  if (!resolvebrowserresult(requestId, ok, data, error)) {
+    return res.status(404).json({ error: 'request not found or timed out' })
   }
   res.json({ ok: true })
 })
@@ -1195,10 +1318,13 @@ app.post('/api/agent/chat', async (req, res) => {
   let tokenflushdebouncetimer = null
   let pendingtokendata = null
 
-  // strip any xml tags like <tag> or </tag> --------------------
+  // strip any xml tags like <tag> or </tag> outside fenced code blocks --------------------
   function stripalltags(str) {
     if (!str) return ''
-    return str.replace(/<\/?[a-zA-Z0-9_\-:]+(?:\s+[^>]*)?>/gi, '')
+    return str.split(/(```[\s\S]*?(?:```|$))/g).map((part, idx) => {
+      if (idx % 2 === 1) return part
+      return part.replace(/<\/?[a-zA-Z0-9_\-:]+(?:\s+[^>]*)?>/gi, '')
+    }).join('')
   }
 
   // hold back trailing unclosed tag in progress --------------------
@@ -1314,14 +1440,25 @@ app.post('/api/agent/chat', async (req, res) => {
       attachments,
       client_info: clientinfo,
       requestbrowserfetch: (url, { tabId = null, timeoutms = 25000 } = {}) => {
+        const ismobileclient = /\b(android|iphone|ipad|ipod|mobile)\b/i.test(clientinfo)
+        const relayws = ismobileclient ? pickextensionrelay(activeuserid) : null
+        if (ismobileclient && !relayws) {
+          return Promise.reject(new Error('no desktop browser with the mushnote extension is online (leave your browser open on desktop to run web search or page reads from mobile)'))
+        }
         const requestId = `bf_${++browserfetchseq}_${Date.now()}`
         return new Promise((resolve, reject) => {
           const timer = setTimeout(() => {
             pendingbrowserfetches.delete(requestId)
-            reject(new Error('browser fetch timed out (is the mushnote extension installed?)'))
+            reject(new Error(ismobileclient
+              ? 'desktop browser relay timed out (leave your browser open on desktop)'
+              : 'browser fetch timed out (is the mushnote extension installed?)'))
           }, timeoutms)
           pendingbrowserfetches.set(requestId, { resolve, reject, timer })
-          sendevent('browser_fetch', { requestId, url, tabId })
+          if (relayws) {
+            relayws.send(JSON.stringify({ type: 'browser_fetch', requestId, url, tabId: null, keepOpen: false, active: false }))
+          } else {
+            sendevent('browser_fetch', { requestId, url, tabId })
+          }
         })
       },
       onProgress: (event, data) => {
@@ -1407,6 +1544,40 @@ server.on('upgrade', (request, socket, head) => {
 
 wss.on('connection', (ws, request) => {
   const url = new URL(request.url, `http://${request.headers.host}`)
+  if (url.pathname === '/ws-relay') {
+    const token = url.searchParams.get('token') || extracttoken({ headers: request.headers })
+    const session = getsession(token)
+    if (!session) {
+      ws.close(4001, 'unauthorized')
+      return
+    }
+    const uid = session.user_id
+    if (!extensionrelays.has(uid)) extensionrelays.set(uid, new Set())
+    extensionrelays.get(uid).add(ws)
+
+    ws.on('message', (raw) => {
+      try {
+        const msg = JSON.parse(String(raw || ''))
+        if (msg?.type === 'ping') {
+          ws.send(JSON.stringify({ type: 'pong' }))
+        } else if (msg?.type === 'browser_result') {
+          resolvebrowserresult(msg.requestId, msg.ok, msg.data, msg.error)
+        }
+      } catch { }
+    })
+
+    const cleanup = () => {
+      const set = extensionrelays.get(uid)
+      if (set) {
+        set.delete(ws)
+        if (set.size === 0) extensionrelays.delete(uid)
+      }
+    }
+    ws.on('close', cleanup)
+    ws.on('error', cleanup)
+    return
+  }
+
   // decode pathname to preserve slashes and path components --------------------
   const pathsegments = url.pathname.replace(/^\/ws\/?/, '')
   const noteid = decodeURIComponent(pathsegments) || url.searchParams.get('note') || 'scratchpad'

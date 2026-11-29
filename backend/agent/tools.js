@@ -1,6 +1,6 @@
 import path from 'node:path'
 import fs from 'node:fs'
-import { listnotes, readnote, writenote, movenoteorfolder, copynoteorfolder, deletenoteorfolder } from '../vault/vault.js'
+import { listnotes, readnote, writenote, getnotepath, movenoteorfolder, copynoteorfolder, deletenoteorfolder, readuserpreferences, resolveaccent } from '../vault/vault.js'
 import { gethourlytimeline, getfiletimeline, getrevisionbyid, formatlinediff, describechangestat } from '../vault/history.js'
 import { getdoc, getdocifloaded, applydiff, migratedocentry, unliteralescapes, streaminsert, evictnotedoc, evictfolderdocs } from '../sync/sync.js'
 import { log } from '../core/logger.js'
@@ -434,6 +434,25 @@ export const tooldeclarations = [
       },
       required: ['body']
     }
+  },
+  {
+    name: 'print',
+    description: 'Print a vault note or export it to PDF. Currently supported target: "user-dialogue" (opens the browser print dialog for the user).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        path: {
+          type: 'STRING',
+          description: 'Vault path of the note or text file to print (e.g. "todo.md" or "recipes/soup.md")'
+        },
+        target: {
+          type: 'STRING',
+          enum: ['user-dialogue'],
+          description: 'Where to print. Currently only "user-dialogue" (browser print/PDF dialog) is supported.'
+        }
+      },
+      required: ['path']
+    }
   }
 ]
 
@@ -679,6 +698,44 @@ function historyrevisionview(historydir, noteid, revisionid) {
 }
 
 // execute tool calls against the vault --------------------
+// validate raw svg xml so broken entities or unclosed tags fail fast and let the ai retry --------------------
+function validatesvgxml(svgtext) {
+  const trimmed = String(svgtext || '').trim()
+  if (!trimmed) return 'empty svg content'
+  const stripped = trimmed.replace(/^<\?xml[^>]*\?>\s*/i, '')
+  if (!/^<svg[\s>]/i.test(stripped) || !/<\/svg>\s*$/i.test(stripped)) {
+    return 'must start with <svg ...> and end with </svg>'
+  }
+
+  // strip xml comments and cdata before checking entities and tag balance --------------------
+  const nocomments = stripped.replace(/<!--[\s\S]*?-->/g, '').replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, '')
+  const badamp = nocomments.match(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);)/i)
+  if (badamp) {
+    return 'unescaped "&" found (use &amp; in xml text and attributes)'
+  }
+
+  const stack = []
+  const tagre = /<\/?([a-zA-Z_][\w:.-]*)(?:\s+[^<>]*?)?\s*(\/?)>/g
+  let match
+  while ((match = tagre.exec(nocomments)) !== null) {
+    const full = match[0]
+    const tag = match[1]
+    const selfclosing = match[2] === '/'
+    if (full.startsWith('</')) {
+      const top = stack.pop()
+      if (!top || top !== tag) {
+        return `mismatched closing tag </${tag}>${top ? ` (expected </${top}>)` : ''}`
+      }
+    } else if (!selfclosing) {
+      stack.push(tag)
+    }
+  }
+  if (stack.length > 0) {
+    return `unclosed tag <${stack[stack.length - 1]}>`
+  }
+  return null
+}
+
 export async function executetool(name, args, context = {}) {
   let { vaultdir, historydir, activeuser, partneruser, aiusername = 'ai', config } = context
   if (!vaultdir) {
@@ -924,6 +981,12 @@ export async function executetool(name, args, context = {}) {
       if (!fs.existsSync(infopath)) return 'error: mushnote-info.md not found'
       return JSON.stringify({ path: '!special/mushnote-info.md', content: fs.readFileSync(infopath, 'utf8') })
     }
+    if (String(rawtarget).replace(/^\/+/, '') === '!special/svg-guide.md') {
+      const guidepath = path.join(path.dirname(vaultdir), 'resources', 'svg-guide.md')
+      if (!fs.existsSync(guidepath)) return 'error: svg-guide.md not found'
+      const content = fs.readFileSync(guidepath, 'utf8')
+      return JSON.stringify({ path: '!special/svg-guide.md', content })
+    }
     const finalid = resolvefilepath(vaultdir, rawtarget)
     const note = noteforagent(vaultdir, finalid)
     if (!note) {
@@ -933,11 +996,14 @@ export async function executetool(name, args, context = {}) {
     args.file_path = finalid
     args.note_id = finalid
 
-    if (note.media_kind || isanalyzemediapath(finalid)) {
+    const issvgfile = /\.svg$/i.test(finalid)
+    if (!issvgfile && (note.media_kind || isanalyzemediapath(finalid))) {
       return `error: "${finalid}" is media. use file_analyze (or mode=metadata) instead of textfile_read`
     }
 
-    const content = note.content || ''
+    const content = issvgfile
+      ? fs.readFileSync(getnotepath(vaultdir, finalid), 'utf8')
+      : (note.content || '')
     const lines = content.split('\n')
     const modeoutline = String(args.mode || '').toLowerCase() === 'outline'
 
@@ -1068,20 +1134,34 @@ export async function executetool(name, args, context = {}) {
     const finalpath = parts.length > 0 ? `${parts.join('/')}/${finalfilename}` : finalfilename
 
     let body = sanitizevaultmarkdown(unliteralescapes(args.content ?? args.markdown ?? ''))
+    // strip accidental markdown code fences and validate xml when creating svg files --------------------
+    if (/\.svg$/i.test(finalfilename)) {
+      const fenced = body.trim().match(/^```\s*(?:svg|xml)?\s*\r?\n([\s\S]*?)```\s*$/i)
+      if (fenced) body = fenced[1].trim()
+      const svgerr = validatesvgxml(body)
+      if (svgerr) {
+        return `error: invalid svg xml (${svgerr}). fix the svg markup and retry textfile_create (escape & as &amp; and close all tags).`
+      }
+    }
     const ismarkdown = /\.(md|markdown)$/i.test(finalfilename)
     if (ismarkdown && body && !body.startsWith('#') && !body.startsWith('---')) {
       const basetitle = finalfilename.replace(/\.[a-zA-Z0-9]+$/i, '').replace(/_/g, ' ')
       body = `# ${basetitle}\n\n${body}`
     }
 
-    const entry = getdoc(vaultdir, historydir, finalpath)
-    entry.setcontent('', aiusername)
+    // write svg files directly since sync treats image extensions as binary media --------------------
+    if (/\.svg$/i.test(finalfilename)) {
+      writenote(vaultdir, finalpath, body)
+    } else {
+      const entry = getdoc(vaultdir, historydir, finalpath)
+      entry.setcontent('', aiusername)
 
-    // stream initial content in natural multi-word chunks into file --------------------
-    const editid = `ai_create_${Date.now()}`
-    await streaminsert(entry, 0, body, { author: aiusername, edit_id: editid })
+      // stream initial content in natural multi-word chunks into file --------------------
+      const editid = `ai_create_${Date.now()}`
+      await streaminsert(entry, 0, body, { author: aiusername, edit_id: editid })
 
-    entry.flushtodisk(aiusername)
+      entry.flushtodisk(aiusername)
+    }
     log.note('save', finalpath, `by ${aiusername} (${body.length} chars)`)
 
     args.path = finalpath
@@ -1294,17 +1374,55 @@ export async function executetool(name, args, context = {}) {
     const rawtarget = args.path || args.file_path || args.note_id || ''
     const finalid = resolvefilepath(vaultdir, rawtarget)
     try {
+      const edits = Array.isArray(args.edits)
+        ? args.edits.map(e => ({
+          mode: e.mode || 'replace',
+          target_text: unliteralescapes(e.target_text),
+          replacement_text: sanitizevaultmarkdown(unliteralescapes(e.replacement_text))
+        }))
+        : [{
+          mode: args.mode || 'replace',
+          target_text: unliteralescapes(args.target_text),
+          replacement_text: sanitizevaultmarkdown(unliteralescapes(args.replacement_text))
+        }]
+
+      if (/\.svg$/i.test(finalid)) {
+        const svgpath = getnotepath(vaultdir, finalid)
+        if (!fs.existsSync(svgpath)) {
+          return `error: file "${rawtarget}" not found`
+        }
+        let updated = fs.readFileSync(svgpath, 'utf8')
+        for (const e of edits) {
+          const target = e.target_text || ''
+          const rep = e.replacement_text ?? ''
+          if (e.mode === 'append') {
+            updated = `${updated}${rep}`
+          } else {
+            const idx = target ? updated.indexOf(target) : -1
+            if (idx === -1) throw new Error(`target text not found in svg: "${target.slice(0, 40)}"`)
+            if (e.mode === 'delete') updated = updated.slice(0, idx) + updated.slice(idx + target.length)
+            else if (e.mode === 'insert_after') updated = updated.slice(0, idx + target.length) + rep + updated.slice(idx + target.length)
+            else if (e.mode === 'insert_before') updated = updated.slice(0, idx) + rep + updated.slice(idx)
+            else updated = updated.slice(0, idx) + rep + updated.slice(idx + target.length)
+          }
+        }
+        const svgerr = validatesvgxml(updated)
+        if (svgerr) {
+          return `error: invalid svg xml after edit (${svgerr}). fix the svg markup and retry textfile_edit_diff (escape & as &amp; and close all tags).`
+        }
+        writenote(vaultdir, finalid, updated)
+        log.note('save', finalid, `by ${aiusername} (${updated.length} chars)`)
+        args.path = finalid
+        args.file_path = finalid
+        args.note_id = finalid
+        return `success: file [${finalid}] updated with ${edits.length} edit(s) (${updated.length} chars total)`
+      }
+
       const updated = await applydiff(vaultdir, historydir, finalid, {
         mode: args.mode,
         target_text: unliteralescapes(args.target_text),
         replacement_text: sanitizevaultmarkdown(unliteralescapes(args.replacement_text)),
-        edits: Array.isArray(args.edits)
-          ? args.edits.map(e => ({
-            mode: e.mode,
-            target_text: unliteralescapes(e.target_text),
-            replacement_text: sanitizevaultmarkdown(unliteralescapes(e.replacement_text))
-          }))
-          : undefined,
+        edits: Array.isArray(args.edits) ? edits : undefined,
         author: aiusername
       })
       const entry = getdoc(vaultdir, historydir, finalid)
@@ -1376,6 +1494,30 @@ export async function executetool(name, args, context = {}) {
       const notifstatus = getnotificationstatus(vaultdir, targetuser)
       return `error: failed sending notification to ${targetuser} (status: ${notifstatus}): ${err.message}`
     }
+  }
+
+  // print note --------------------
+  if (name === 'print') {
+    const rawtarget = args.path || args.file_path || args.note_id || ''
+    const finalid = resolvefilepath(vaultdir, rawtarget)
+    if (!finalid) return 'error: path is required'
+    const note = readnote(vaultdir, finalid)
+    if (!note) return `error: file not found [${finalid}]`
+
+    const target = String(args.target || 'user-dialogue').trim().toLowerCase()
+    if (target !== 'user-dialogue') {
+      return `error: print target "${target}" is not supported yet (supported: user-dialogue)`
+    }
+
+    args.path = finalid
+    args.target = target
+    return JSON.stringify({
+      status: 'ok',
+      action: 'print',
+      target,
+      path: finalid,
+      reply_hint: `opened the print dialog for ${finalid}`
+    })
   }
 
   return `error: unknown tool ${name}`

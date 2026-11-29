@@ -2,6 +2,119 @@
 
 const GROUP_TITLE = 'mushnote'
 let groupcolor = 'grey'
+let lastupdatecheckat = 0
+
+function compareversions(a, b) {
+  const pa = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0)
+  const pb = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0)
+  const len = Math.max(pa.length, pb.length)
+  for (let i = 0; i < len; i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0)
+    if (diff !== 0) return diff
+  }
+  return 0
+}
+
+async function checkextensionupdate(force = false) {
+  const now = Date.now()
+  if (!force && now - lastupdatecheckat < 120000) return
+  lastupdatecheckat = now
+  try {
+    const { mushnoteOrigin } = await chrome.storage.local.get('mushnoteOrigin')
+    if (!mushnoteOrigin) return
+    const res = await fetch(`${mushnoteOrigin}/api/extension/version`, { cache: 'no-store' })
+    if (!res.ok) return
+    const data = await res.json().catch(() => null)
+    const latest = String(data?.version || '')
+    const installed = String(chrome.runtime.getManifest()?.version || '')
+    if (latest && installed && compareversions(latest, installed) > 0) {
+      await chrome.storage.local.set({ updateAvailableVersion: latest }).catch(() => {})
+      await chrome.action.setBadgeText({ text: '!' }).catch(() => {})
+      await chrome.action.setBadgeBackgroundColor({ color: '#ef4444' }).catch(() => {})
+    } else {
+      await chrome.storage.local.remove('updateAvailableVersion').catch(() => {})
+      await chrome.action.setBadgeText({ text: '' }).catch(() => {})
+    }
+  } catch {}
+}
+
+chrome.runtime.onStartup?.addListener(() => {
+  checkextensionupdate(true)
+  connectrelay()
+})
+
+// desktop-to-mobile websocket relay with mv3 alarm keepalive --------------------
+let relaysocket = null
+let relayheartbeat = null
+let relayreconnect = null
+
+async function connectrelay() {
+  if (relaysocket && (relaysocket.readyState === WebSocket.OPEN || relaysocket.readyState === WebSocket.CONNECTING)) {
+    return
+  }
+  try {
+    const { mushnoteOrigin } = await chrome.storage.local.get('mushnoteOrigin')
+    if (!mushnoteOrigin || !chrome.cookies) return
+    const cookie = await chrome.cookies.get({ url: mushnoteOrigin, name: 'mushnote_session' }).catch(() => null)
+    if (!cookie?.value) return
+
+    const wsurl = `${mushnoteOrigin.replace(/^http/i, 'ws')}/ws-relay?token=${encodeURIComponent(cookie.value)}`
+    const ws = new WebSocket(wsurl)
+    relaysocket = ws
+
+    ws.addEventListener('open', () => {
+      if (relayheartbeat) clearInterval(relayheartbeat)
+      relayheartbeat = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'ping' }))
+        }
+      }, 25000)
+    })
+
+    ws.addEventListener('message', async (event) => {
+      try {
+        const msg = JSON.parse(String(event.data || ''))
+        if (msg?.type !== 'browser_fetch' || !msg.requestId || !msg.url) return
+        try {
+          // always force ephemeral background READ tab for mobile relay requests --------------------
+          const data = await fetchpageinbackground(msg.url, { keepOpen: false, active: false, tabId: null })
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'browser_result', requestId: msg.requestId, ok: true, data }))
+          }
+        } catch (err) {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'browser_result', requestId: msg.requestId, ok: false, error: err?.message || 'relay fetch failed' }))
+          }
+        }
+      } catch {}
+    })
+
+    const ondown = () => {
+      if (relaysocket === ws) relaysocket = null
+      if (relayheartbeat) {
+        clearInterval(relayheartbeat)
+        relayheartbeat = null
+      }
+      if (relayreconnect) clearTimeout(relayreconnect)
+      relayreconnect = setTimeout(() => {
+        relayreconnect = null
+        connectrelay()
+      }, 5000)
+    }
+    ws.addEventListener('close', ondown)
+    ws.addEventListener('error', ondown)
+  } catch {}
+}
+
+if (chrome.alarms) {
+  chrome.alarms.create('mushnote-relay-keepalive', { periodInMinutes: 1 })
+  chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === 'mushnote-relay-keepalive') {
+      connectrelay()
+    }
+  })
+}
+connectrelay()
 
 const VALID_GROUP_COLORS = new Set(['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange'])
 
@@ -54,17 +167,22 @@ async function updatesidepanelfortab(tabid, url) {
     'mushnoteOrigin', 'aiDrawerOpen', 'sidebarWidth', 'activeConvId'
   ])
   const iseditor = Boolean(mushnoteOrigin && url && url.startsWith(`${mushnoteOrigin}/editor`))
+  const ismushnoteorigin = Boolean(mushnoteOrigin && url && url.startsWith(mushnoteOrigin))
+  const cookie = (mushnoteOrigin && chrome.cookies)
+    ? await chrome.cookies.get({ url: mushnoteOrigin, name: 'mushnote_session' }).catch(() => null)
+    : null
+  const isloggedin = Boolean(cookie?.value)
   const tab = await chrome.tabs.get(tabid).catch(() => null)
   const groups = tab ? await chrome.tabGroups.query({ windowId: tab.windowId, title: GROUP_TITLE }).catch(() => []) : []
   const inmushnote = Boolean(tab && groups.length > 0 && tab.groupId === groups[0].id)
 
   if (chrome.contextMenus && tab?.active) {
-    chrome.contextMenus.update('mushnote-ask-ai', { visible: inmushnote }).catch(() => {})
+    chrome.contextMenus.update('mushnote-ask-ai', { visible: inmushnote && isloggedin }).catch(() => {})
   }
 
   chrome.tabs.sendMessage(tabid, {
     type: 'MUSHNOTE_SIDEBAR_SYNC',
-    enabled: Boolean(mushnoteOrigin && inmushnote && !iseditor),
+    enabled: Boolean(mushnoteOrigin && isloggedin && inmushnote && !ismushnoteorigin),
     iseditor,
     open: aiDrawerOpen !== false,
     width: typeof sidebarWidth === 'number' ? sidebarWidth : 380,
@@ -91,6 +209,7 @@ chrome.tabs.onUpdated.addListener(async (tabid, changeinfo, tab) => {
 chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   const tab = await chrome.tabs.get(tabId).catch(() => null)
   if (tab) updatesidepanelfortab(tabId, tab.url)
+  checkextensionupdate()
 })
 
 chrome.tabs.onAttached.addListener(async (tabId, { newWindowId }) => {
@@ -102,8 +221,28 @@ chrome.tabs.onAttached.addListener(async (tabId, { newWindowId }) => {
   if (tab) updatesidepanelfortab(tabId, tab.url)
 })
 
-// toggle or focus mushnote tab on toolbar icon click --------------------
+// toggle or focus mushnote tab on toolbar icon click (or open update setup page when outdated) --------------------
 chrome.action.onClicked.addListener(async (activetab) => {
+  const { mushnoteOrigin, updateAvailableVersion } = await chrome.storage.local.get([
+    'mushnoteOrigin', 'updateAvailableVersion'
+  ])
+
+  if (updateAvailableVersion && mushnoteOrigin) {
+    const updateurl = `${mushnoteOrigin}/?ext_update=1`
+    const tabs = await chrome.tabs.query({ currentWindow: true })
+    const existing = tabs.find(t => t.url && t.url.startsWith(`${mushnoteOrigin}/?ext_update=1`))
+    if (existing) {
+      await chrome.tabs.update(existing.id, { active: true })
+    } else {
+      await chrome.tabs.create({
+        url: updateurl,
+        active: true,
+        index: activetab ? activetab.index + 1 : undefined
+      })
+    }
+    return
+  }
+
   const tabs = await chrome.tabs.query({ currentWindow: true })
   const mushnotetab = tabs.find(t => t.url && (t.url.includes('/editor') || t.url.includes('mushnote')))
 
@@ -119,7 +258,6 @@ chrome.action.onClicked.addListener(async (activetab) => {
     return
   }
 
-  const { mushnoteOrigin } = await chrome.storage.local.get('mushnoteOrigin')
   if (!mushnoteOrigin) {
     await chrome.action.setPopup({ popup: 'setup.html' })
     await chrome.action.openPopup().catch(() => {})
@@ -157,6 +295,14 @@ function waitfortabload(tabid, timeoutms = 15000) {
     }
 
     chrome.tabs.onUpdated.addListener(onupdated)
+    chrome.tabs.get(tabid).then((t) => {
+      if (t?.status === 'complete' && !done) {
+        done = true
+        clearTimeout(timer)
+        chrome.tabs.onUpdated.removeListener(onupdated)
+        resolve()
+      }
+    }).catch(() => {})
   })
 }
 
@@ -186,6 +332,23 @@ async function fetchpageinbackground(url, { keepOpen = false, active = false, ta
   if (!reused) {
     await ensuremushnotegroup(tab.id, tab.windowId)
     await waitfortabload(tab.id)
+    // pretend ai-opened background tabs are visible so lazy spas render before extraction --------------------
+    if (!active) {
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        world: 'MAIN',
+        func: () => {
+          try {
+            Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+            Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+            document.hasFocus = () => true
+            document.dispatchEvent(new Event('visibilitychange'))
+            window.dispatchEvent(new Event('focus'))
+          } catch {}
+        }
+      }).catch(() => {})
+      await new Promise((r) => setTimeout(r, 150))
+    }
   }
 
   try {
@@ -320,7 +483,7 @@ async function fetchpageinbackground(url, { keepOpen = false, active = false, ta
     })
     const main = results?.find(r => r.frameId === 0)?.result || results?.[0]?.result || { url, title: '', content: '' }
     const widgets = (results || [])
-      .filter(r => r.frameId !== 0 && r.result?.content && !String(r.result.url || '').startsWith('chrome-extension://'))
+      .filter(r => r.frameId !== 0 && r.result?.content && !String(r.result.url || '').startsWith('chrome-extension://') && !String(r.result.url || '').startsWith('moz-extension://'))
       .map(r => r.result)
 
     let combined = main.content || ''
@@ -400,6 +563,8 @@ function ensurecontextmenu(ainame = 'AI') {
 chrome.runtime.onInstalled.addListener(async () => {
   const { aiName } = await chrome.storage.local.get('aiName')
   ensurecontextmenu(aiName || 'AI')
+  checkextensionupdate(true)
+  connectrelay()
 })
 
 if (chrome.contextMenus) {
@@ -451,6 +616,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendresponse) => {
   if (msg?.type === 'MUSHNOTE_REGISTER_ORIGIN' && msg.origin) {
     chrome.storage.local.set({ mushnoteOrigin: msg.origin }).catch(() => {})
     chrome.action.setPopup({ popup: '' }).catch(() => {})
+    checkextensionupdate(true)
+    connectrelay()
     if (sender?.tab?.id && sender.tab.url?.startsWith(`${msg.origin}/editor`)) {
       ensuremushnotegroup(sender.tab.id, sender.tab.windowId)
     } else if (sender?.tab?.id) {

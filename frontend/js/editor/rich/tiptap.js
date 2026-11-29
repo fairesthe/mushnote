@@ -11,8 +11,7 @@ import {
   Slice,
   Fragment,
   detectlatex,
-  detectmermaid,
-  MermaidExtension,
+  detectsvg,
   notecontentextensions,
   patchnotemarkdown,
   selectionmarkdown,
@@ -22,7 +21,7 @@ import {
 } from './tiptap.bundle.js'
 import { ed, editortoolbar, tiptapeditorcontainer } from '../editorshared.js'
 import { ismarkdownfile, geteditormarkdown, isexternalurl } from '../noteutils.js'
-import { handleimagepaste, pickandinsertimage } from '../media/imageupload.js'
+import { handleimagepaste, handlesvgpaste, pickandinsertimage } from '../media/imageupload.js'
 import {
   getdraggeditems,
   clearalldraghighlights,
@@ -75,7 +74,6 @@ export function inittiptapeditor() {
       }),
       NoteDoubleEnterBreak,
       TaskListMarkdownInput,
-      MermaidExtension,
       wholesnapselectionextension,
       collabundoextension,
       flashextension,
@@ -311,19 +309,14 @@ export function inittiptapeditor() {
         const text = event.clipboardData?.getData('text/plain')
         if (!text) return false
 
-        const mermaidpaste = detectmermaid(text)
-        if (mermaidpaste) {
+        const svgpaste = detectsvg(text)
+        if (svgpaste) {
           event.preventDefault()
-          ed.tiptapinstance.commands.insertContent({
-            type: 'codeBlock',
-            attrs: { language: 'mermaid' },
-            content: [{ type: 'text', text: mermaidpaste.source }],
-          })
+          handlesvgpaste(svgpaste.source)
           return true
         }
 
-        // prefer markdown text when fences are present so mermaid charts round trip --------------------
-        // html clipboard can lose or hide the chart source behind the preview widget
+        // prefer markdown text when fences are present so code blocks round trip --------------------
         if (/(^|\n)```[\w-]*\n/.test(text)) {
           const parser = ed.tiptapinstance?.storage?.markdown?.parser
           if (parser?.parse) {

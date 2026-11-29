@@ -653,6 +653,7 @@ export function showmobileselectionmenu() {
 function runaskaifrommenu(e) {
   e.preventDefault()
   e.stopPropagation()
+  if (editorcontextmenu?.classList.contains('hidden')) return
   const ref = pendingeditorselectionref || geteditorselectionreference()
   closeeditorcontextmenu()
   if (!ref) return
@@ -705,11 +706,12 @@ export function initeditoraskaimenu() {
     })
   }
 
-  // mousedown and pointerdown so it fires even when menu preventDefault suppresses click quirks --------------------
+  // click, mousedown and non-mouse pointerdown so ask works across mouse, touch and pen --------------------
   if (ctxitemaskai) {
+    ctxitemaskai.addEventListener('click', runaskaifrommenu)
     ctxitemaskai.addEventListener('mousedown', runaskaifrommenu)
     ctxitemaskai.addEventListener('pointerdown', (e) => {
-      if (ismobilemode()) runaskaifrommenu(e)
+      if (ismobilemode() || e.pointerType !== 'mouse') runaskaifrommenu(e)
     })
   }
 

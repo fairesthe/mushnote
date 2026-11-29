@@ -100,6 +100,12 @@ export async function handleimagepaste(file) {
   return uploadandinsertimage(file, 'media/pastes')
 }
 
+// upload pasted svg markup into media and pastes folder --------------------
+export async function handlesvgpaste(source) {
+  const file = new File([String(source || '')], `svg-${Date.now()}.svg`, { type: 'image/svg+xml' })
+  return uploadandinsertimage(file, 'media/pastes')
+}
+
 // open file picker to upload compressed image and insert at cursor --------------------
 export function pickandinsertimage() {
   if (!state.activenoteid) return

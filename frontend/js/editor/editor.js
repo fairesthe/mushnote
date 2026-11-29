@@ -1,5 +1,6 @@
 import { api } from '../core/api.js'
 import { state } from '../core/state.js'
+import { openmushnotetab } from '../core/extension.js'
 import { rendertabs, pushtabhistory, ensureslothistory, removeslothistory } from '../workspace/tabs.js'
 import { renderfolderview, updateactivefilerow, closecontextmenu } from '../workspace/files.js'
 import { renderpreview, hidepreview, updateviewpagebutton } from '../workspace/preview.js'
@@ -198,8 +199,22 @@ export function closenote() {
 // open note in center wysiwyg editor --------------------
 export async function opennote(noteid, options = {}) {
   const opts = typeof options === 'boolean' ? { force: options } : (options || {})
-  if (!ismobilemode() && opts.newtab && !noteid.startsWith('preview:')) {
-    window.open(`/editor/${encodeURI(noteid)}`, '_blank')
+  const shouldprint = Boolean(opts.print || new URLSearchParams(window.location.search).get('print') === '1')
+  if (!ismobilemode() && opts.newtab) {
+    const ispreviewtab = noteid.startsWith('preview:')
+    const rawid = ispreviewtab ? noteid.slice('preview:'.length) : noteid
+    const params = new URLSearchParams()
+    if (ispreviewtab) params.set('view', 'preview')
+    if (shouldprint) params.set('print', '1')
+    const qs = params.toString()
+    const targeturl = `/editor/${encodeURI(rawid)}${qs ? `?${qs}` : ''}`
+    if (opts.background) {
+      try {
+        await openmushnotetab({ url: `${window.location.origin}${targeturl}`, active: false })
+        return
+      } catch {}
+    }
+    window.open(targeturl, '_blank', 'noopener')
     return
   }
 
@@ -250,8 +265,12 @@ export async function opennote(noteid, options = {}) {
   if (mobile) {
     newtab = false
     replacecurrent = true
-  } else if (!ispreview) {
-    window.history.replaceState({}, '', `/editor/${encodeURI(noteid)}`)
+  } else {
+    window.history.replaceState(
+      {},
+      '',
+      ispreview ? `/editor/${encodeURI(rawtargetid)}?view=preview` : `/editor/${encodeURI(noteid)}`
+    )
   }
 
   const prevactive = state.activenoteid
@@ -464,6 +483,14 @@ export async function opennote(noteid, options = {}) {
 
     updateviewpagebutton()
     saveworkspacestate()
+
+    // trigger print dialog once note finishes rendering if requested via ?print=1 or opts.print --------------------
+    if (shouldprint) {
+      setTimeout(() => {
+        populateprintroot()
+        window.print()
+      }, 200)
+    }
   } catch (err) {
     console.error('failed to read note', err)
   }
@@ -481,6 +508,62 @@ bindfiledownloadonce()
 import('./history/history-viewer.js').then((m) => m.inithistoryviewer()).catch(() => {})
 
 // toggle between rich markdown editor and raw codemirror view --------------------
+function escapeprinthtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
+function populateprintroot() {
+  let root = document.getElementById('print-root')
+  if (!root) {
+    root = document.createElement('div')
+    root.id = 'print-root'
+    document.body.appendChild(root)
+  }
+
+  const isplain = Boolean(plaineditorwrap && !plaineditorwrap.classList.contains('hidden'))
+  if (isplain) {
+    const rawtext = ed.cmview ? ed.cmview.state.doc.toString() : (noteeditor?.value || '')
+    root.className = 'print-plain-mode'
+    root.innerHTML = `
+      <table class="print-layout-table">
+        <thead><tr><td class="print-page-spacer"></td></tr></thead>
+        <tbody><tr><td class="print-page-content"><pre class="print-plain-text">${escapeprinthtml(rawtext)}</pre></td></tr></tbody>
+        <tfoot><tr><td class="print-page-spacer"></td></tr></tfoot>
+      </table>
+    `
+    return
+  }
+
+  root.className = 'tiptap-editor'
+  const prosemirror = document.querySelector('#tiptap-editor .ProseMirror')
+  const html = prosemirror ? prosemirror.innerHTML : ''
+  root.innerHTML = `
+    <table class="print-layout-table">
+      <thead><tr><td class="print-page-spacer"></td></tr></thead>
+      <tbody><tr><td class="print-page-content">${html}</td></tr></tbody>
+      <tfoot><tr><td class="print-page-spacer"></td></tr></tfoot>
+    </table>
+  `
+  // preserve live checkbox checked states in cloned html --------------------
+  if (prosemirror) {
+    const srcboxes = prosemirror.querySelectorAll('input[type="checkbox"]')
+    const dstboxes = root.querySelectorAll('input[type="checkbox"]')
+    srcboxes.forEach((box, i) => {
+      if (dstboxes[i]) dstboxes[i].checked = box.checked
+    })
+  }
+}
+
+window.addEventListener('beforeprint', populateprintroot)
+
+document.getElementById('btn-print-note')?.addEventListener('click', () => {
+  populateprintroot()
+  window.print()
+})
+
 document.getElementById('btn-view-raw')?.addEventListener('click', () => {
   if (!state.activenoteid || !ismarkdownfile(state.activenoteid)) return
   opennote(state.activenoteid, { replacecurrent: true, switchfolder: false, raw: true })

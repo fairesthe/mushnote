@@ -324,11 +324,91 @@ function initpwainstall() {
   sheetsclose?.addEventListener('click', closesheet)
 }
 
-// desktop extension gate (no login page without extension) --------------------
+// desktop extension gate and update setup page --------------------
+function compareextversions(a, b) {
+  const pa = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0)
+  const pb = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0)
+  const len = Math.max(pa.length, pb.length)
+  for (let i = 0; i < len; i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0)
+    if (diff !== 0) return diff
+  }
+  return 0
+}
+
 function initdesktopgate() {
   const picker = document.getElementById('user-picker')
   const gate = document.getElementById('desktop-ext-gate')
+  const titleel = document.getElementById('ext-gate-title')
+  const descel = document.getElementById('ext-gate-desc')
+  const dlbtn = document.getElementById('btn-ext-download')
+  const stepsel = document.getElementById('ext-gate-steps')
+  const continuebtn = document.getElementById('btn-ext-continue')
+
+  const isfirefox = /firefox/i.test(navigator.userAgent)
+  const isupdateview = new URLSearchParams(window.location.search).get('ext_update') === '1'
   let detected = false
+  let installedversion = ''
+  let latestversion = ''
+
+  function rendergatecontent() {
+    const hasupdate = Boolean(installedversion && latestversion && compareextversions(latestversion, installedversion) > 0)
+    const showupdate = isupdateview || hasupdate
+
+    if (titleel) {
+      if (showupdate) {
+        titleel.textContent = 'extension update available'
+      } else {
+        titleel.textContent = isfirefox ? 'install the firefox extension' : 'install the chrome extension'
+      }
+    }
+
+    if (descel) {
+      if (showupdate && latestversion) {
+        descel.textContent = installedversion
+          ? `version v${latestversion} is available (installed: v${installedversion}). download the new zip and reload the extension.`
+          : `version v${latestversion} is available. download the new zip and reload the extension.`
+      } else if (showupdate) {
+        descel.textContent = 'a newer version of the mushnote extension is available. download the zip and reload the extension.'
+      } else {
+        descel.textContent = 'mushnote on desktop runs through the browser extension for tab grouping, live web search, and page reading.'
+      }
+    }
+
+    if (dlbtn) {
+      dlbtn.textContent = latestversion ? `download v${latestversion} (.zip)` : 'download extension (.zip)'
+    }
+
+    if (stepsel) {
+      const reloadhint = showupdate ? ' (or click <strong>reload</strong> on the existing card)' : ''
+      if (isfirefox) {
+        stepsel.innerHTML = [
+          '<li>download and unzip the extension folder</li>',
+          '<li>open <code>about:debugging#/runtime/this-firefox</code></li>',
+          `<li>click <strong>load temporary add-on...</strong> and select <code>manifest.json</code>${reloadhint}</li>`,
+          '<li>refresh this page</li>'
+        ].join('')
+      } else {
+        stepsel.innerHTML = [
+          '<li>download and unzip the extension folder</li>',
+          '<li>open <code>chrome://extensions</code></li>',
+          '<li>enable <strong>developer mode</strong></li>',
+          `<li>click <strong>load unpacked</strong> and select the unzipped folder${reloadhint}</li>`,
+          '<li>refresh this page</li>'
+        ].join('')
+      }
+    }
+
+    if (continuebtn) {
+      continuebtn.classList.toggle('hidden', !showupdate)
+    }
+  }
+
+  function showgate() {
+    rendergatecontent()
+    picker?.classList.add('hidden')
+    gate?.classList.remove('hidden')
+  }
 
   function unlock() {
     if (detected) return
@@ -338,18 +418,43 @@ function initdesktopgate() {
     checkauth()
   }
 
+  if (continuebtn) {
+    continuebtn.addEventListener('click', () => {
+      window.history.replaceState({}, '', '/')
+      unlock()
+    })
+  }
+
+  fetch('/api/extension/version', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (data?.version) {
+        latestversion = String(data.version)
+        rendergatecontent()
+      }
+    })
+    .catch(() => {})
+
   window.addEventListener('message', (e) => {
     if (e.source === window && e.data?.type === 'MUSHNOTE_EXT_READY') {
+      installedversion = String(e.data.version || '')
+      if (isupdateview) {
+        showgate()
+        return
+      }
       unlock()
     }
   })
 
+  if (isupdateview) {
+    showgate()
+  }
+
   window.postMessage({ type: 'MUSHNOTE_EXT_PING' }, '*')
 
   setTimeout(() => {
-    if (!detected) {
-      picker?.classList.add('hidden')
-      gate?.classList.remove('hidden')
+    if (!detected && !isupdateview) {
+      showgate()
     }
   }, 250)
 }

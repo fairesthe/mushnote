@@ -417,6 +417,27 @@ class CustomResizableNodeView extends ResizableNodeView {
 }
 
 // custom resizable image extension with obsidian syntax support --------------------
+function activeaccenthex() {
+  if (typeof document === 'undefined') return ''
+  const raw = getComputedStyle(document.documentElement).getPropertyValue('--accent-color').trim()
+  return /^#[0-9a-f]{6}$/i.test(raw) ? raw : ''
+}
+
+function resolveimageurl(src) {
+  if (typeof src !== 'string') return ''
+  const trimmed = src.trim()
+  if (!trimmed) return ''
+  if (/^(https?:|data:|blob:)/i.test(trimmed)) return trimmed
+  if (/^\/(?:api|avatars|resources)\//i.test(trimmed)) return trimmed
+
+  const vaultid = trimmed.replace(/^\/+/, '')
+  const issvg = /\.svg(?:[?#].*)?$/i.test(vaultid)
+  if (vaultid.startsWith('media/') && !issvg) return `/${vaultid}`
+  const accent = issvg ? activeaccenthex() : ''
+  const base = `/api/raw?id=${encodeURIComponent(vaultid)}`
+  return accent ? `${base}&accent=${encodeURIComponent(accent)}` : base
+}
+
 export const ResizableImage = Image.extend({
   addAttributes() {
     return {
@@ -467,12 +488,13 @@ export const ResizableImage = Image.extend({
           }
         }
       })
-      if (mergedattributes.src !== null) el.src = mergedattributes.src
+      if (mergedattributes.src !== null) el.src = resolveimageurl(mergedattributes.src)
 
       let previoushtmlattributes = { ...HTMLAttributes }
       const syncimagesource = (src) => {
-        if (typeof src === 'string' && src !== '') {
-          if (el.getAttribute('src') !== src) el.src = src
+        const resolved = resolveimageurl(src)
+        if (resolved) {
+          if (el.getAttribute('src') !== resolved) el.src = resolved
           return
         }
         if (el.hasAttribute('src')) el.removeAttribute('src')
@@ -699,8 +721,8 @@ export function expandmarkdownblanklines(text) {
   return text.replace(/\n{3,}/g, (match) => {
     const extra = Math.max(0, (match.length >> 1) - 1)
     if (extra === 0) return match
-    const spacer = Array(extra).fill('<p></p>').join('\n')
-    return `\n\n${spacer}\n`
+    const spacer = Array(extra).fill('<p></p>').join('\n\n')
+    return `\n\n${spacer}\n\n`
   })
 }
 

@@ -69,6 +69,7 @@ function cleanavatarurl(url) {
 const settingsheading = document.getElementById('settings-heading')
 const formusersettings = document.getElementById('form-user-settings')
 const settingdisplayname = document.getElementById('setting-display-name')
+const settingallowmobilerelay = document.getElementById('setting-allow-mobile-relay')
 const settingavatarurl = document.getElementById('setting-avatar-url')
 const settingreadingscale = document.getElementById('setting-reading-scale')
 const settingreadingscaleval = document.getElementById('setting-reading-scale-val')
@@ -294,6 +295,9 @@ async function loadusersettings(targetuserid) {
     if (settingdisplayname) {
       settingdisplayname.value = prefs.name || targetuserid
     }
+    if (settingallowmobilerelay) {
+      settingallowmobilerelay.checked = prefs['allow-mobile-relay'] === true
+    }
     if (settingavatarurl) {
       settingavatarurl.value = cleanavatarurl(data.avatar || '')
     }
@@ -510,7 +514,8 @@ export function initsidebarsettings() {
         accent: settingcoloraccent.value,
         'bg-color': settingcolorbg.value,
         'text-color': settingcolortext.value,
-        'reading-scale': settingreadingscale ? (parseInt(settingreadingscale.value, 10) || 100) : 100
+        'reading-scale': settingreadingscale ? (parseInt(settingreadingscale.value, 10) || 100) : 100,
+        'allow-mobile-relay': settingallowmobilerelay ? settingallowmobilerelay.checked : false
       }
 
       const payload = {

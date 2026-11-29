@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Gemini SVG lab</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@400&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg: #e8ebf3;
+            --panel: #f6f7fb;
+            --ink: #161a2e;
+            --mute: #5d6483;
+            --line: #c9cfe0;
+            --accent: #2b3bd6;
+            --accent-ink: #fff;
+            --bad: #b3261e;
+            --ok: #17734a
+        }
+
+        @media (prefers-color-scheme:dark) {
+            :root {
+                --bg: #10131f;
+                --panel: #181c2d;
+                --ink: #e6e9f5;
+                --mute: #8c94b5;
+                --line: #2c3350;
+                --accent: #8e9bff;
+                --accent-ink: #10131f;
+                --bad: #ff8a80;
+                --ok: #6fd9a4
+            }
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        html {
+            -webkit-text-size-adjust: 100%
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font: 15px/1.5 "Bricolage Grotesque", system-ui, sans-serif
+        }
+
+        .wrap {
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 28px 20px 48px
+        }
+
+        h1 {
+            font-size: 34px;
+            line-height: 1.05;
+            margin: 0 0 4px;
+            font-weight: 800;
+            letter-spacing: -.02em
+        }
+
+        .sub {
+            color: var(--mute);
+            margin: 0 0 22px
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: minmax(300px, 420px) 1fr;
+            gap: 20px;
+            align-items: start
+        }
+
+        @media (max-width:860px) {
+            .grid {
+                grid-template-columns: 1fr
+            }
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 16px
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin: 14px 0 5px
+        }
+
+        label:first-child {
+            margin-top: 0
+        }
+
+        .hint {
+            font-weight: 400;
+            color: var(--mute);
+            font-size: 13px
+        }
+
+        input,
+        select,
+        textarea,
+        button {
+            font: inherit;
+            color: inherit
+        }
+
+        input[type=text],
+        input[type=password],
+        input[type=number],
+        select,
+        textarea {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 8px 10px
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 120px
+        }
+
+        .mono {
+            font-family: "JetBrains Mono", ui-monospace, monospace;
+            font-size: 13px
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px
+        }
+
+        .row {
+            display: flex;
+            gap: 8px;
+            align-items: center
+        }
+
+        .row>* {
+            flex: 1
+        }
+
+        .row>.fit {
+            flex: 0 0 auto
+        }
+
+        button {
+            cursor: pointer;
+            border: 1px solid var(--line);
+            background: var(--bg);
+            border-radius: 8px;
+            padding: 7px 12px
+        }
+
+        button:hover {
+            border-color: var(--accent)
+        }
+
+        button.primary {
+            background: var(--accent);
+            color: var(--accent-ink);
+            border-color: var(--accent);
+            font-weight: 600;
+            padding: 10px 16px;
+            width: 100%;
+            margin-top: 16px
+        }
+
+        button:disabled {
+            opacity: .55;
+            cursor: wait
+        }
+
+        .seg {
+            display: flex;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            overflow: hidden
+        }
+
+        .seg button {
+            border: 0;
+            border-radius: 0;
+            flex: 1;
+            background: transparent
+        }
+
+        .seg button[aria-pressed=true] {
+            background: var(--accent);
+            color: var(--accent-ink)
+        }
+
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px
+        }
+
+        .chips button {
+            font-size: 13px;
+            padding: 4px 9px;
+            border-radius: 99px
+        }
+
+        details {
+            margin-top: 14px
+        }
+
+        summary {
+            cursor: pointer;
+            font-weight: 600
+        }
+
+        .stage {
+            aspect-ratio: 1/1;
+            max-height: 70vh;
+            width: 100%;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            overflow: hidden;
+            background: var(--bg)
+        }
+
+        .stage iframe {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: block
+        }
+
+        .bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px
+        }
+
+        .status {
+            font-size: 13px;
+            color: var(--mute)
+        }
+
+        .status b.ok {
+            color: var(--ok)
+        }
+
+        .status b.bad {
+            color: var(--bad)
+        }
+
+        pre {
+            margin: 0;
+            max-height: 70vh;
+            overflow: auto;
+            background: var(--bg);
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            padding: 12px;
+            white-space: pre-wrap;
+            word-break: break-word
+        }
+
+        .err {
+            color: var(--bad);
+            margin-top: 12px;
+            white-space: pre-wrap
+        }
+
+        .hist {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-top: 8px
+        }
+
+        .hist button {
+            text-align: left;
+            font-size: 13px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap
+        }
+
+        [hidden] {
+            display: none !important
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <h1>Gemini SVG lab</h1>
+        <p class="sub">Try a model on static and animated SVGs. Requests go straight from your browser to Google, so
+            open this file locally.</p>
+
+        <div class="grid">
+            <section class="panel" aria-label="Controls">
+                <label for="key">Google AI Studio API key</label>
+                <input id="key" type="password" autocomplete="off" placeholder="AIza…" class="mono">
+                <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input
+                        type="checkbox" id="remember" style="width:auto"> Remember on this device</label>
+
+                <label for="model">Model</label>
+                <div class="row">
+                    <select id="model">
+                        <option>gemini-3.5-flash-lite</option>
+                        <option>gemini-3.1-flash-lite</option>
+                        <option>gemini-3.5-flash</option>
+                        <option>gemini-3.6-flash</option>
+                        <option>gemini-2.5-flash-lite</option>
+                        <option>gemini-2.5-flash</option>
+                        <option value="__custom">Custom model ID…</option>
+                    </select>
+                    <button class="fit" id="load" type="button" title="List models available to your key">Load
+                        mine</button>
+                </div>
+                <input id="custom" type="text" class="mono" placeholder="model id" style="margin-top:6px" hidden>
+
+                <div class="row" style="margin-top:14px">
+                    <div><label for="think" style="margin-top:0">Thinking</label>
+                        <select id="think">
+                            <option value="">Model default</option>
+                            <option>minimal</option>
+                            <option>low</option>
+                            <option>medium</option>
+                            <option>high</option>
+                        </select>
+                    </div>
+                    <div><label for="temp" style="margin-top:0">Temperature</label>
+                        <input id="temp" type="number" min="0" max="2" step="0.1" value="1">
+                    </div>
+                </div>
+
+                <label>Output type</label>
+                <div class="seg" role="group" aria-label="Output type">
+                    <button type="button" id="m-static" aria-pressed="true">Static SVG</button>
+                    <button type="button" id="m-anim" aria-pressed="false">Animated SVG</button>
+                </div>
+
+                <label for="prompt">Prompt <span class="hint">be specific: shapes, colors, positions</span></label>
+                <textarea id="prompt"></textarea>
+                <div class="chips" id="chips"></div>
+
+                <details>
+                    <summary>System instruction</summary>
+                    <textarea id="sys" class="mono" style="min-height:190px;margin-top:8px"></textarea>
+                </details>
+
+                <button class="primary" id="go" type="button">Generate</button>
+                <div class="err" id="err" role="alert"></div>
+
+                <label>History <span class="hint">this session</span></label>
+                <div class="hist" id="hist"><span class="hint">Nothing yet.</span></div>
+            </section>
+
+            <section class="panel" aria-label="Result">
+                <div class="bar">
+                    <div class="seg" role="group" aria-label="View" style="min-width:190px">
+                        <button type="button" id="v-prev" aria-pressed="true">Preview</button>
+                        <button type="button" id="v-code" aria-pressed="false">Code</button>
+                    </div>
+                    <div class="row" id="tools">
+                        <button type="button" class="fit" id="bg">Background: light</button>
+                        <button type="button" class="fit" id="replay">Replay</button>
+                        <button type="button" class="fit" id="copy">Copy</button>
+                        <button type="button" class="fit" id="dl">Download</button>
+                    </div>
+                </div>
+                <div class="stage" id="stage"><iframe id="frame" sandbox title="SVG preview" srcdoc=""></iframe></div>
+                <pre class="mono" id="code" hidden></pre>
+                <p class="status" id="status" aria-live="polite">Add a key, write a prompt, and press Generate.</p>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        const $ = id => document.getElementById(id);
+        const SYS = {
+            static: `You are an SVG generator. Reply with exactly one complete, valid SVG document and nothing else: no markdown fences, no commentary.
+Rules:
+- Start with <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"> and end with </svg>.
+- Use only basic shapes, paths, gradients and groups. Every tag must be closed.
+- Do not use scripts, external images, external fonts or <foreignObject>.
+- Use fill colors explicitly. Put a background rect first if the prompt describes a scene.
+- Follow the prompt's positions, counts and colors literally.`,
+            anim: `You are an animated SVG generator. Reply with exactly one complete, valid SVG document and nothing else: no markdown fences, no commentary.
+Rules:
+- Start with <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"> and end with </svg>.
+- Animate with SMIL (<animate>, <animateTransform>, <animateMotion>) or CSS @keyframes in a <style> block inside the SVG.
+- Animations must loop forever (repeatCount="indefinite" or animation-iteration-count: infinite) and run on their own, with no user input.
+- For CSS rotation or scaling, set transform-box: fill-box and transform-origin: center on the element.
+- Do not use scripts, external images, external fonts or <foreignObject>.
+- Every tag must be closed. Follow the prompt's shapes, colors and motion literally.`
+        };
+        const EXAMPLES = {
+            static: [
+                "A red 1950s rocket ship pointing up: a tall red ellipse body, a white circular window in the middle, two red triangular fins at the bottom left and right, and an orange flame triangle below. Navy blue background with 12 small white circle stars.",
+                "A flat-style cup of coffee seen from the side on a light gray background: a brown rounded rectangle cup, a curved handle on the right, a darker brown ellipse of coffee at the top, and a beige saucer ellipse underneath.",
+                "A simple landscape: pale blue sky, a yellow circle sun in the top right, two green triangle hills overlapping at the bottom, and a white cloud made of three overlapping circles on the left."
+            ],
+            anim: [
+                "A loading spinner: a gray circle outline with radius 60 centered at 256,256, and a thick blue arc covering a quarter of the circle that rotates around the center once every 1 second, forever. White background.",
+                "A bouncing ball: a red circle of radius 30 that moves up and down between y=120 and y=400 every 1.2 seconds with ease, plus a dark gray ellipse shadow on the ground at y=430 that gets smaller when the ball is high. Light blue background.",
+                "A pulsing heart: a pink heart shape centered on the canvas that scales between 100% and 125% every 0.8 seconds, forever, on a dark purple background."
+            ]
+        };
+        let mode = "static", view = "prev", bgIdx = 0, svgText = "", history = [];
+        const BGS = [["light", "#ffffff"], ["dark", "#1b1b24"], ["grid", "grid"]];
+
+        // persistence (guarded)
+        try { const k = localStorage.getItem("gk"); if (k) { $("key").value = k; $("remember").checked = true } const m = localStorage.getItem("gm"); if (m) $("model").value = m } catch (e) { }
+
+        function setMode(m) {
+            mode = m;
+            $("m-static").setAttribute("aria-pressed", m === "static");
+            $("m-anim").setAttribute("aria-pressed", m === "anim");
+            $("sys").value = SYS[m];
+            $("replay").hidden = m !== "anim";
+            $("chips").innerHTML = "";
+            EXAMPLES[m].forEach((t, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = "Example " + (i + 1); b.title = t; b.onclick = () => { $("prompt").value = t }; $("chips").appendChild(b) });
+            if (!$("prompt").value.trim() || Object.values(EXAMPLES).flat().includes($("prompt").value)) $("prompt").value = EXAMPLES[m][0];
+        }
+        function setView(v) {
+            view = v;
+            $("v-prev").setAttribute("aria-pressed", v === "prev");
+            $("v-code").setAttribute("aria-pressed", v === "code");
+            $("stage").hidden = v !== "prev";
+            $("code").hidden = v !== "code";
+        }
+        function render() {
+            const [, c] = BGS[bgIdx];
+            const bg = c === "grid" ? "background:conic-gradient(#ddd 25%,#fff 0 50%,#ddd 0 75%,#fff 0) 0 0/24px 24px" : "background:" + c;
+            $("frame").srcdoc = svgText ? `<!doctype html><style>html,body{margin:0;height:100%;${bg}}svg{width:100%;height:100%;display:block}</style>${svgText}` : "";
+            $("bg").textContent = "Background: " + BGS[bgIdx][0];
+            $("code").textContent = svgText;
+        }
+        function modelId() { return $("model").value === "__custom" ? $("custom").value.trim() : $("model").value }
+        function extractSvg(t) {
+            const m = t.match(/<svg[\s\S]*<\/svg>/i);
+            return m ? m[0] : "";
+        }
+        function validate(svg) {
+            const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+            const e = doc.querySelector("parsererror");
+            return e ? e.textContent.split("\n")[0].slice(0, 160) : null;
+        }
+        function setStatus(html) { $("status").innerHTML = html }
+
+        async function generate() {
+            const key = $("key").value.trim(), model = modelId(), prompt = $("prompt").value.trim();
+            $("err").textContent = "";
+            if (!key) return $("err").textContent = "Enter your AI Studio API key.";
+            if (!model) return $("err").textContent = "Choose or enter a model.";
+            if (!prompt) return $("err").textContent = "Write a prompt.";
+            try { if ($("remember").checked) localStorage.setItem("gk", key); else localStorage.removeItem("gk"); localStorage.setItem("gm", $("model").value) } catch (e) { }
+            const gen = { temperature: parseFloat($("temp").value || "1"), maxOutputTokens: 16384 };
+            if ($("think").value) gen.thinkingConfig = { thinkingLevel: $("think").value };
+            const body = { systemInstruction: { parts: [{ text: $("sys").value }] }, contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: gen };
+            $("go").disabled = true; $("go").textContent = "Generating…"; setStatus("Waiting for " + model + "…");
+            const t0 = performance.now();
+            try {
+                const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+                    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body)
+                });
+                const data = await r.json();
+                if (!r.ok) throw new Error((data.error && data.error.message) || ("HTTP " + r.status));
+                const cand = data.candidates && data.candidates[0];
+                const text = cand && cand.content ? (cand.content.parts || []).filter(p => !p.thought).map(p => p.text || "").join("") : "";
+                const secs = ((performance.now() - t0) / 1000).toFixed(1);
+                const u = data.usageMetadata || {};
+                const svg = extractSvg(text);
+                const bad = svg ? validate(svg) : "No <svg> element found in the reply.";
+                svgText = svg || text;
+                if (!svg) { $("frame").srcdoc = ""; $("code").textContent = text || JSON.stringify(data, null, 2); setView("code"); }
+                else { render(); setView("prev"); }
+                setStatus(`${bad ? `<b class="bad">Invalid: ${bad.replace(/</g, "&lt;")}</b>` : `<b class="ok">Valid SVG</b>`} · ${secs}s · ${u.promptTokenCount ?? "?"} in / ${u.candidatesTokenCount ?? "?"} out${u.thoughtsTokenCount ? ` / ${u.thoughtsTokenCount} thinking` : ""} · ${svg.length.toLocaleString()} chars${cand && cand.finishReason && cand.finishReason !== "STOP" ? ` · finish: ${cand.finishReason}` : ""}`);
+                history.unshift({ prompt, svg: svgText, model, mode }); history = history.slice(0, 12); drawHist();
+            } catch (e) {
+                $("err").textContent = String(e.message || e);
+                setStatus("Request failed.");
+            } finally { $("go").disabled = false; $("go").textContent = "Generate" }
+        }
+        function drawHist() {
+            const h = $("hist"); h.innerHTML = "";
+            history.forEach(it => {
+                const b = document.createElement("button"); b.type = "button"; b.textContent = `${it.model} · ${it.mode === "anim" ? "anim" : "static"} · ${it.prompt}`; b.title = it.prompt;
+                b.onclick = () => { svgText = it.svg; $("prompt").value = it.prompt; render(); setView("prev"); setStatus("Loaded from history.") }; h.appendChild(b)
+            });
+        }
+        async function loadModels() {
+            const key = $("key").value.trim(); $("err").textContent = "";
+            if (!key) return $("err").textContent = "Enter your API key first.";
+            try {
+                const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": key } });
+                const d = await r.json(); if (!r.ok) throw new Error(d.error?.message || "HTTP " + r.status);
+                const ids = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent") && /^models\/gemini/.test(m.name)).map(m => m.name.replace("models/", ""));
+                const s = $("model"); s.innerHTML = "";
+                ids.forEach(id => { const o = document.createElement("option"); o.textContent = id; s.appendChild(o) });
+                const c = document.createElement("option"); c.value = "__custom"; c.textContent = "Custom model ID…"; s.appendChild(c);
+                const pref = ids.find(i => i === "gemini-3.5-flash-lite"); if (pref) s.value = pref;
+                setStatus(ids.length + " models loaded from your key.");
+            } catch (e) { $("err").textContent = String(e.message || e) }
+        }
+
+        $("go").onclick = generate;
+        $("load").onclick = loadModels;
+        $("model").onchange = () => { $("custom").hidden = $("model").value !== "__custom" };
+        $("m-static").onclick = () => setMode("static");
+        $("m-anim").onclick = () => setMode("anim");
+        $("v-prev").onclick = () => setView("prev");
+        $("v-code").onclick = () => setView("code");
+        $("bg").onclick = () => { bgIdx = (bgIdx + 1) % BGS.length; render() };
+        $("replay").onclick = render;
+        $("copy").onclick = async () => { try { await navigator.clipboard.writeText(svgText); setStatus("Copied.") } catch (e) { setStatus("Copy failed. Use the Code view.") } };
+        $("dl").onclick = () => { if (!svgText) return; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([svgText], { type: "image/svg+xml" })); a.download = "gemini-" + mode + ".svg"; a.click(); URL.revokeObjectURL(a.href) };
+        $("prompt").addEventListener("keydown", e => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") generate() });
+        setMode("static"); render();
+    </script>
+</body>
+
+</html>

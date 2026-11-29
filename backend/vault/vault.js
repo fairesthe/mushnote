@@ -668,6 +668,7 @@ export function normalizepreferences(prefs = {}) {
   delete base['user-color']
   delete base['accent-color']
   base.accent = resolveaccent(prefs)
+  base['allow-mobile-relay'] = base['allow-mobile-relay'] === true
   return base
 }
 

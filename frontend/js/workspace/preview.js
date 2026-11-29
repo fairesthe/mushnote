@@ -87,7 +87,7 @@ export function openpreviewtab(noteid) {
   if (!noteid) return
   const cleanid = noteid.startsWith('preview:') ? noteid.slice('preview:'.length) : noteid
   const previewtabid = `preview:${cleanid}`
-  opennote(previewtabid, { newtab: true, switchfolder: false })
+  opennote(previewtabid, { newtab: false, switchfolder: false })
 }
 
 function setaddressbarvalue(value) {

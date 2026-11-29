@@ -46,6 +46,7 @@ const toolrouting = `Tool routing (follow this map):
 - webhook or rest api checks: api_request with method headers and body as needed
 - math, arithmetic, dates, timezone math, statistics, or data transformations: always use eval_js to compute or verify instead of calculating mentally
 - alerts, job completions, reminders, or user notifications: notify (user, title, body, note) to send a push notification to user devices
+- print or export note to pdf: print (path, target="user-dialogue") to open the browser print dialog for a note
 - active user notifications status is shown in Context (enabled, denied, or not set). if notifications are not enabled and the user asks for reminders, alerts, or scheduled notify jobs, check this status and advise them to turn on notifications in settings (under the jobs help tip in the mobile PWA on Android or iOS) so they can receive them
 - file edits: textfile_edit_diff first, no chit-chat in tool turns`
 
@@ -54,7 +55,7 @@ const citerules = `Chat cites (pills in chat replies only, never inside vault fi
 - youtube: plain text for title and creator in the sentence; one [youtube:video_id|creator] at paragraph end (creator label youtube when channel unknown)
 - never replace readable names with a cite (bad: by [youtube:id|Name]. good: by Name ... [youtube:id|Name])
 - vault quotes in chat: [note:path]
-- diagrams in notes or chat: fenced mermaid code blocks (flowchart, sequence, etc)
+- diagrams, charts, or visuals: proactively use svgs when explaining or teaching concepts (flows, architectures, anatomy, math/geometry, how things work); in chat replies use fenced svg code blocks (\`\`\`svg ... \`\`\`), and in notes save raw <svg>...</svg> markup (no markdown code fences) to a file (e.g. media/diagrams/name.svg via textfile_create) and embed it as a markdown image (![alt](media/diagrams/name.svg)) instead of inlining svg code; before writing your first svg in a session, call textfile_read with path "!special/svg-guide.md" (do not file_search for it)
 - never write [web:...], [youtube:...], or [note:...] cite pills into textfile_create or textfile_edit_diff content
 - for sources inside notes use normal markdown links like [PetMD](https://www.petmd.com/...) or plain attribution
 - vault note links: prefer [label](path.md); [[path]] and [[path|label]] also work`
@@ -64,7 +65,7 @@ const editorrules = `File edits:
 - execute tools before conversational text when user asks to change files
 - textfile_edit_diff modes: replace, insert_after, insert_before, delete, append; batch with edits array
 - textfile_create for new files; tab_manage when user asks to open, focus, or close a tab or url
-- read truncated active note via textfile_read before claiming content is missing
+- read truncated or outline-only active note via textfile_read before claiming content is missing or editing it; never use mode "append" to add to a middle section (use insert_after or insert_before on the exact target line)
 - vault note content must be clean markdown only (no chat cite pills, no raw html)
 - in text or notes, prefer standard unicode symbols like arrows (→ or -->) over math-mode arrows, or ensure latex commands are fully escaped (\\rightarrow, never dropped backslashes like ightarrow)
 - durable personal facts go in system/<userid>/personality.md via textfile_edit_diff (not chat-only memory)`
@@ -161,7 +162,7 @@ ${otheruserpaths ? `- other users: ${otheruserpaths}` : '- other users: none'}
     activenotemode === 'full'
       ? `Active file (full)`
       : activenotemode === 'outline'
-        ? `Active file (outline only — call textfile_read if the user asks about this note)`
+        ? `Active file (outline only — call textfile_read before answering questions or editing this note)`
         : ''
 
   const activeblock =

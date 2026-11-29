@@ -49,6 +49,7 @@ mark {
 
 /* fade out the tint without touching text opacity -------------------- */
 @keyframes textflashfade {
+
   0%,
   25% {
     background-color: var(--flash-user-bg, rgba(59, 130, 246, 0.28));
@@ -61,6 +62,7 @@ mark {
 
 /* twin keyframes so live edits can flip animation-name and restart the fade -------------------- */
 @keyframes textflashfade-b {
+
   0%,
   25% {
     background-color: var(--flash-user-bg, rgba(59, 130, 246, 0.28));
@@ -73,6 +75,7 @@ mark {
 
 /* starts brighter than the selection or you cant tell the flash is even there */
 @keyframes selflashfade {
+
   0%,
   25% {
     background-color: var(--flash-user-strong, rgba(59, 130, 246, 0.55));
@@ -118,6 +121,7 @@ mark {
 
 /* fade out deletion marker -------------------- */
 @keyframes deleteflashfade {
+
   0%,
   25% {
     opacity: 1;
@@ -343,21 +347,6 @@ mark {
 .tiptap-editor pre.remote-user-selection-node {
   outline: 2px solid var(--remote-selection-bg, rgba(59, 130, 246, 0.55));
   outline-offset: 2px;
-}
-
-/* mermaid chart chrome sits beside the hidden source pre -------------------- */
-.tiptap-editor .mermaid-editor-wrap.is-node-selected {
-  background-color: color-mix(in srgb, var(--accent-color, #3b82f6) 20%, transparent);
-  outline: 2px solid color-mix(in srgb, var(--accent-color, #3b82f6) 70%, transparent);
-  outline-offset: 2px;
-  border-radius: 6px;
-}
-
-.tiptap-editor .mermaid-editor-wrap:has(+ pre.remote-user-selection-node) {
-  background-color: var(--remote-selection-bg, rgba(59, 130, 246, 0.22));
-  outline: 2px solid var(--remote-selection-bg, rgba(59, 130, 246, 0.55));
-  outline-offset: 2px;
-  border-radius: 6px;
 }
 
 .codemirror-editor .remote-user-selection {

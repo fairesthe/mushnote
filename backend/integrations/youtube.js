@@ -1,27 +1,46 @@
-// youtube via yt-dlp (youtube-dl-exec)
+// youtube via system yt-dlp --------------------
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
-import defaultyoutubedl, { create } from 'youtube-dl-exec'
+import { spawn } from 'node:child_process'
 import { hasffmpeg, ytdlpffmpegopts } from './ffmpegpath.js'
 
-// resolve yt-dlp binary: prefer local node_modules binary, fallback to system PATH --------------------
-function getytdlrunner() {
-  const localpath = defaultyoutubedl.constants?.YOUTUBE_DL_PATH
-  if (localpath && fs.existsSync(localpath)) {
-    return defaultyoutubedl
-  }
-  try {
-    const sys = spawnSync('yt-dlp', ['--version'], { encoding: 'utf8' })
-    if (sys.status === 0) {
-      return create('yt-dlp')
+// convert camelCase option keys to --kebab-case cli flags and run yt-dlp --------------------
+function youtubedl(url, opts = {}) {
+  const args = []
+  for (const [key, val] of Object.entries(opts)) {
+    if (val === false || val === undefined || val === null) continue
+    const flag = `--${key.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`)}`
+    if (val === true) {
+      args.push(flag)
+    } else {
+      args.push(flag, String(val))
     }
-  } catch {}
-  return defaultyoutubedl
-}
+  }
+  args.push(url)
 
-const youtubedl = (...args) => getytdlrunner()(...args)
+  return new Promise((resolve, reject) => {
+    const proc = spawn('yt-dlp', args, { windowsHide: true })
+    let stdout = ''
+    let stderr = ''
+    proc.stdout?.on('data', (d) => { stdout += d.toString() })
+    proc.stderr?.on('data', (d) => { stderr += d.toString() })
+    proc.on('error', (err) => reject(err))
+    proc.on('close', (code) => {
+      if (code !== 0) {
+        return reject(new Error(stderr.trim() || stdout.trim() || `yt-dlp exited with code ${code}`))
+      }
+      if (opts.dumpSingleJson) {
+        try {
+          return resolve(JSON.parse(stdout))
+        } catch {
+          return resolve(stdout)
+        }
+      }
+      resolve(stdout)
+    })
+  })
+}
 
 const defaultlangs = ['en', 'en-us', 'en-gb']
 

@@ -213,6 +213,9 @@ function formattoolstatus(call) {
   if (name === 'notify') {
     return args.user ? `sending notification to ${args.user}...` : 'sending notification...'
   }
+  if (name === 'print') {
+    return target ? `printing ${target}...` : 'printing...'
+  }
   return 'working...'
 }
 
@@ -688,7 +691,10 @@ export async function runagentchat(prompt, options = {}) {
   }
 
   // strip any remaining xml tags from reply --------------------
-  cleantext = cleantext.replace(/<\/?[a-zA-Z0-9_\-:]+(?:\s+[^>]*)?>/gi, '').trim()
+  cleantext = cleantext.split(/(```[\s\S]*?(?:```|$))/g).map((part, idx) => {
+    if (idx % 2 === 1) return part
+    return part.replace(/<\/?[a-zA-Z0-9_\-:]+(?:\s+[^>]*)?>/gi, '')
+  }).join('').replace(/^\s*═*\[assistant reply below\]═*\s*/i, '').trim()
   cleantext = striphallucinatedtoolcalls(cleantext)
   cleantext = sanitizereplycites(cleantext)
 

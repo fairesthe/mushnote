@@ -1,9 +1,9 @@
 import { api } from '../../core/api.js'
 import { state } from '../../core/state.js'
 import { schedulepreviewreload } from '../../workspace/preview.js'
-import { detectlatex, detectmermaid, formatmermaidforpaste } from '../rich/tiptap.bundle.js'
+import { detectlatex, detectsvg } from '../rich/tiptap.bundle.js'
 import { ed, noteeditor, editorbackdrop } from '../editorshared.js'
-import { handleimagepaste } from '../media/imageupload.js'
+import { handleimagepaste, handlesvgpaste } from '../media/imageupload.js'
 import { writespotseen } from '../session.js'
 
 // wire up plain text editor events once --------------------
@@ -72,16 +72,10 @@ export function initplaineditor() {
     const text = e.clipboardData?.getData('text/plain')
     if (!text) return
 
-    const mermaidpaste = detectmermaid(text)
-    if (mermaidpaste) {
+    const svgpaste = detectsvg(text)
+    if (svgpaste) {
       e.preventDefault()
-      const formatted = formatmermaidforpaste(mermaidpaste.source)
-      const start = noteeditor.selectionStart
-      const end = noteeditor.selectionEnd
-      const val = noteeditor.value
-      noteeditor.value = val.substring(0, start) + formatted + val.substring(end)
-      noteeditor.selectionStart = noteeditor.selectionEnd = start + formatted.length
-      noteeditor.dispatchEvent(new Event('input'))
+      handlesvgpaste(svgpaste.source)
       return
     }
 
