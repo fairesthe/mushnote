@@ -341,15 +341,152 @@ function initdesktopgate() {
   const gate = document.getElementById('desktop-ext-gate')
   const titleel = document.getElementById('ext-gate-title')
   const descel = document.getElementById('ext-gate-desc')
-  const dlbtn = document.getElementById('btn-ext-download-text') || document.getElementById('btn-ext-download')
-  const stepsel = document.getElementById('ext-gate-steps')
+  const dlwrap = document.getElementById('btn-ext-download')
+  const dlbtn = document.getElementById('btn-ext-download-text') || dlwrap
+  const howtobtn = document.getElementById('btn-ext-howto')
+  const howtoarrow = document.getElementById('ext-howto-arrow')
+  const guidecard = document.getElementById('ext-guide-card')
+  const guidestepnum = document.getElementById('ext-guide-step-num')
+  const guidesteptext = document.getElementById('ext-guide-step-text')
+  const guideimg = document.getElementById('ext-guide-img')
+  const copyurlsteps = document.getElementById('ext-guide-copy-steps')
+  const copyurlbtn = document.getElementById('btn-ext-copy-url')
+  const modnel = document.getElementById('ext-guide-mod-n')
+  const modvel = document.getElementById('ext-guide-mod-v')
+  const enterkeyel = document.getElementById('ext-guide-enter-key')
+  const urlpreviewel = document.getElementById('ext-guide-url-preview')
+  const prevstepbtn = document.getElementById('btn-ext-prev')
+  const nextstepbtn = document.getElementById('btn-ext-next')
   const continuebtn = document.getElementById('btn-ext-continue')
+  const mobilepromo = document.getElementById('ext-mobile-promo')
 
   const isfirefox = /firefox/i.test(navigator.userAgent)
+  const ismac = /mac/i.test(navigator.platform || navigator.userAgent)
+  const extpageurl = isfirefox ? 'about:debugging#/runtime/this-firefox' : 'chrome://extensions'
+
+  if (modnel) modnel.textContent = ismac ? '⌘' : 'CTRL'
+  if (modvel) modvel.textContent = ismac ? '⌘' : 'CTRL'
+  if (enterkeyel) enterkeyel.textContent = ismac ? 'Return' : 'Enter'
+  if (urlpreviewel) urlpreviewel.textContent = extpageurl
   const isupdateview = new URLSearchParams(window.location.search).get('ext_update') === '1'
   let detected = false
   let installedversion = ''
   let latestversion = ''
+  let guidestepidx = 0
+  let guideopenwidth = window.innerWidth
+  let guideopenheight = window.innerHeight
+
+  const installsteps = [
+    { text: '(optional) click the "restore" button in the title bar to make the window smaller to ease installation', img: '/resources/instructions/step0.png' },
+    { text: 'open download in downloads list', img: '/resources/instructions/step1.png' },
+    { text: 'click extract all in file explorer (you may have to widen the window to see the button)', img: '/resources/instructions/step2.png' },
+    { text: 'click extract in extract tool', img: '/resources/instructions/step3.png' },
+    { text: 'navigate to your extensions page:', copyUrl: extpageurl },
+    { text: 'click developer mode toggle', img: '/resources/instructions/step5.png' },
+    { text: 'click "load unpacked"', img: '/resources/instructions/step6.png' },
+    { text: 'navigate to downloads (or wherever it was saved), click extracted folder, click "select folder"', img: '/resources/instructions/step7.png' },
+    { text: 'congratulations! you have mushnote!', img: '/resources/instructions/step8.png' }
+  ]
+
+  function renderguidestep() {
+    const step = installsteps[guidestepidx]
+    if (!step) return
+    if (guidestepnum) guidestepnum.textContent = `[${guidestepidx}/${installsteps.length - 1}]`
+    if (guidesteptext) {
+      guidesteptext.textContent = step.text
+      guidesteptext.style.textAlign = step.copyUrl ? 'center' : ''
+    }
+    if (guideimg) {
+      if (step.img) {
+        guideimg.src = step.img
+        guideimg.classList.remove('hidden')
+      } else {
+        guideimg.removeAttribute('src')
+        guideimg.classList.add('hidden')
+      }
+    }
+    if (copyurlsteps) {
+      copyurlsteps.classList.toggle('hidden', !step.copyUrl)
+      copyurlsteps.style.display = step.copyUrl ? 'flex' : 'none'
+    }
+    if (copyurlbtn && step.copyUrl) {
+      copyurlbtn.textContent = 'copy url'
+    }
+    if (prevstepbtn) {
+      prevstepbtn.disabled = guidestepidx === 0
+      prevstepbtn.style.opacity = guidestepidx === 0 ? '0.45' : '1'
+    }
+    if (nextstepbtn) {
+      nextstepbtn.textContent = guidestepidx === installsteps.length - 1 ? 'refresh page' : 'next step'
+    }
+  }
+
+  function setguideopen(open) {
+    guidecard?.classList.toggle('hidden', !open)
+    dlwrap?.classList.toggle('hidden', open)
+    mobilepromo?.classList.toggle('hidden', open)
+    if (howtoarrow) {
+      howtoarrow.style.transform = open ? 'rotate(90deg)' : 'rotate(0deg)'
+    }
+  }
+
+  function openguide(stepidx = 0) {
+    guidestepidx = Math.max(0, Math.min(installsteps.length - 1, stepidx))
+    guideopenwidth = window.innerWidth
+    guideopenheight = window.innerHeight
+    renderguidestep()
+    setguideopen(true)
+  }
+
+  window.addEventListener('resize', () => {
+    if (!guidecard || guidecard.classList.contains('hidden') || guidestepidx !== 0) return
+    if (window.innerWidth < guideopenwidth - 20 || window.innerHeight < guideopenheight - 20) {
+      guidestepidx = 1
+      renderguidestep()
+    }
+  })
+
+  dlwrap?.addEventListener('click', () => {
+    openguide(0)
+  })
+
+  howtobtn?.addEventListener('click', () => {
+    if (guidecard?.classList.contains('hidden')) {
+      openguide(guidestepidx)
+    } else {
+      setguideopen(false)
+    }
+  })
+
+  prevstepbtn?.addEventListener('click', () => {
+    if (guidestepidx > 0) {
+      guidestepidx -= 1
+      renderguidestep()
+    }
+  })
+
+  nextstepbtn?.addEventListener('click', () => {
+    if (guidestepidx < installsteps.length - 1) {
+      guidestepidx += 1
+      renderguidestep()
+    } else {
+      window.location.reload()
+    }
+  })
+
+  copyurlbtn?.addEventListener('click', async () => {
+    const step = installsteps[guidestepidx]
+    if (!step?.copyUrl) return
+    try {
+      await navigator.clipboard.writeText(step.copyUrl)
+      copyurlbtn.textContent = 'copied!'
+      setTimeout(() => {
+        if (installsteps[guidestepidx]?.copyUrl) {
+          copyurlbtn.textContent = 'copy url'
+        }
+      }, 1500)
+    } catch {}
+  })
 
   function rendergatecontent() {
     const hasupdate = Boolean(installedversion && latestversion && compareextversions(latestversion, installedversion) > 0)
@@ -377,26 +514,6 @@ function initdesktopgate() {
 
     if (dlbtn) {
       dlbtn.textContent = latestversion ? `download v${latestversion} (.zip)` : 'download extension (.zip)'
-    }
-
-    if (stepsel) {
-      const reloadhint = showupdate ? ' (or click <strong>reload</strong> on the existing card)' : ''
-      if (isfirefox) {
-        stepsel.innerHTML = [
-          '<li>download and unzip the extension folder</li>',
-          '<li>open <code>about:debugging#/runtime/this-firefox</code></li>',
-          `<li>click <strong>load temporary add-on...</strong> and select <code>manifest.json</code>${reloadhint}</li>`,
-          '<li>refresh this page</li>'
-        ].join('')
-      } else {
-        stepsel.innerHTML = [
-          '<li>download and unzip the extension folder</li>',
-          '<li>open <code>chrome://extensions</code></li>',
-          '<li>enable <strong>developer mode</strong></li>',
-          `<li>click <strong>load unpacked</strong> and select the unzipped folder${reloadhint}</li>`,
-          '<li>refresh this page</li>'
-        ].join('')
-      }
     }
 
     if (continuebtn) {

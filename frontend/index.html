@@ -75,24 +75,61 @@
         </div>
       </div>
 
-      <div id="desktop-ext-gate" class="hidden" style="text-align:left; max-width:380px; margin:0 auto; line-height:1.55;">
+      <div id="desktop-ext-gate" class="hidden" style="text-align:left; max-width:680px; width:100%; margin:0 auto; line-height:1.55;">
         <h2 id="ext-gate-title" class="view-title" style="text-align:center; margin-bottom:14px;">install the browser extension</h2>
         <p id="ext-gate-desc" style="color:var(--text-muted); font-size:13px; margin:0 0 12px;">
           mushnote on desktop runs through the browser extension for tab grouping, live web search, and page reading.
         </p>
-        <a id="btn-ext-download" href="/api/extension/download" download class="btn primary" style="display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-bottom:14px; text-decoration:none; box-sizing:border-box;">
+        <a id="btn-ext-download" href="/api/extension/download" download class="btn primary" style="display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-bottom:10px; text-decoration:none; box-sizing:border-box;">
           <img src="/logo.png" alt="" style="width:18px; height:18px; object-fit:contain; flex-shrink:0;">
           <span id="btn-ext-download-text">download extension (.zip)</span>
         </a>
-        <ol id="ext-gate-steps" style="color:var(--text-main); font-size:13px; padding-left:18px; margin:0 0 14px;">
-          <li>download and unzip the extension folder</li>
-          <li>open <code>chrome://extensions</code></li>
-          <li>enable <strong>developer mode</strong></li>
-          <li>click <strong>load unpacked</strong> and select the unzipped folder</li>
-          <li>refresh this page</li>
-        </ol>
+        <button type="button" id="btn-ext-howto" class="btn secondary" style="display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-bottom:14px;">
+          <span id="ext-howto-arrow" style="display:inline-block; transition:transform 0.2s ease; font-size:12px;">&#9656;</span>
+          <span>how to install</span>
+        </button>
+        <div id="ext-guide-card" class="hidden" style="border:1px solid var(--border-color); border-radius:4px; padding:16px; margin-bottom:14px; background:rgba(255,255,255,0.03);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span id="ext-guide-step-num" style="font-size:16px; font-weight:700; color:var(--accent-color, #ffffff);">[0/8]</span>
+          </div>
+          <p id="ext-guide-step-text" style="color:var(--text-main); font-size:14px; margin:0 0 12px;"></p>
+          <img id="ext-guide-img" src="" alt="install step" style="width:100%; border-radius:3px; border:1px solid var(--border-color); display:block; margin-bottom:12px;">
+          <div id="ext-guide-copy-steps" class="hidden" style="display:flex; flex-direction:column; gap:10px; margin-bottom:12px; font-size:13.5px; color:var(--text-main);">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <strong style="color:var(--accent-color, #ffffff); min-width:18px;">A.</strong>
+              <span>click</span>
+              <button type="button" id="btn-ext-copy-url" class="btn primary" style="flex:0 0 auto; padding:6px 12px; font-size:13px;">copy url</button>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong style="color:var(--accent-color, #ffffff); min-width:18px;">B.</strong>
+              <span>hit</span>
+              <kbd class="ext-kbd" id="ext-guide-mod-n">CTRL</kbd>
+              <span>+</span>
+              <kbd class="ext-kbd">N</kbd>
+              <span>to open a new window</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong style="color:var(--accent-color, #ffffff); min-width:18px;">C.</strong>
+              <span>hit</span>
+              <kbd class="ext-kbd" id="ext-guide-mod-v">CTRL</kbd>
+              <span>+</span>
+              <kbd class="ext-kbd">V</kbd>
+              <span>to paste into the address bar</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong style="color:var(--accent-color, #ffffff); min-width:18px;">D.</strong>
+              <span>hit</span>
+              <kbd class="ext-kbd" id="ext-guide-enter-key">Enter</kbd>
+              <span>to go to <code id="ext-guide-url-preview">chrome://extensions</code></span>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" id="btn-ext-prev" class="btn secondary">previous step</button>
+            <button type="button" id="btn-ext-next" class="btn primary">next step</button>
+          </div>
+        </div>
         <button type="button" id="btn-ext-continue" class="btn secondary hidden" style="width:100%; margin-bottom:14px;">continue to editor</button>
-        <div style="margin-top:6px; border:1px solid var(--border-color); border-radius:12px; padding:12px 14px; display:flex; align-items:center; gap:12px; background:rgba(255,255,255,0.03);">
+        <div id="ext-mobile-promo" style="margin-top:6px; border:1px solid var(--border-color); border-radius:12px; padding:12px 14px; display:flex; align-items:center; gap:12px; background:rgba(255,255,255,0.03);">
           <img src="/applogo-192.png" alt="mushnote mobile" style="width:40px; height:40px; border-radius:10px; flex-shrink:0;">
           <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
             <span style="font-size:13px; font-weight:600; color:var(--text-main);">also: mushnote mobile</span>
