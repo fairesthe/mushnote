@@ -425,6 +425,10 @@ function initdesktopgate() {
     guidecard?.classList.toggle('hidden', !open)
     dlwrap?.classList.toggle('hidden', open)
     mobilepromo?.classList.toggle('hidden', open)
+    if (continuebtn) {
+      const hasupdate = Boolean(installedversion && latestversion && compareextversions(latestversion, installedversion) > 0)
+      continuebtn.classList.toggle('hidden', open || !(isupdateview || hasupdate))
+    }
     if (howtoarrow) {
       howtoarrow.style.transform = open ? 'rotate(90deg)' : 'rotate(0deg)'
     }
@@ -517,7 +521,8 @@ function initdesktopgate() {
     }
 
     if (continuebtn) {
-      continuebtn.classList.toggle('hidden', !showupdate)
+      const guideopen = Boolean(guidecard && !guidecard.classList.contains('hidden'))
+      continuebtn.classList.toggle('hidden', guideopen || !showupdate)
     }
   }
 
