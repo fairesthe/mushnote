@@ -1053,15 +1053,10 @@ export function opencontextmenu(x, y, noteid = null, folderpath = null) {
   const hasfoldertargets = optargets.some((t) => t.type === 'folder')
 
   // manage visibility of context items --------------------
-  const alreadyopen = isfile && state.opentabs.some((t) => isnoteidmatch(t, noteid))
-  const isactive = isfile && isnoteidmatch(state.activenoteid, noteid)
   if (ctxitemopentab) {
-    // hide only when that note is already the active tab --------------------
-    ctxitemopentab.classList.toggle('hidden', ismulti || !isfile || isactive)
-    if (isfile && !isactive && !ismulti) {
-      ctxitemopentab.innerHTML = alreadyopen
-        ? '<img class="btn-icon-img" src="/resources/icons/general/open-tab.png" alt="show"> show tab'
-        : '<img class="btn-icon-img" src="/resources/icons/general/open-tab.png" alt="tab"> open in new tab'
+    ctxitemopentab.classList.toggle('hidden', ismulti || !isfile)
+    if (isfile && !ismulti) {
+      ctxitemopentab.innerHTML = '<img class="btn-icon-img" src="/resources/icons/general/open-tab.png" alt="tab"> open in new tab'
     }
   }
   if (ctxitemviewpage) ctxitemviewpage.classList.toggle('hidden', ismulti || !isfile || !ispreviewable(noteid))
