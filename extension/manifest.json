@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "mushnote",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "mushnote browser extension for background tab research, tab grouping, and inbox integration",
   "browser_specific_settings": {
     "gecko": {
