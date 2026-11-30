@@ -490,6 +490,8 @@ export const ResizableImage = Image.extend({
       if (mergedattributes.src !== null) el.src = resolveimageurl(mergedattributes.src)
 
       let previoushtmlattributes = { ...HTMLAttributes }
+      let previoussrc = node.attrs.src || ''
+      let nodeview = null
       const syncimagesource = (src) => {
         const resolved = resolveimageurl(src)
         if (resolved) {
@@ -503,6 +505,8 @@ export const ResizableImage = Image.extend({
 
       const onupdate = (updatednode) => {
         if (updatednode.type !== node.type) return false
+        const nextsrc = updatednode.attrs.src || ''
+        if (nextsrc !== previoussrc) return false
         const extensionattributes = editor.extensionManager.attributes.filter((attribute) => attribute.type === updatednode.type.name)
         const newhtmlattributes = getRenderedAttributes(updatednode, extensionattributes)
         Object.keys(previoushtmlattributes).forEach((key) => {
@@ -513,12 +517,21 @@ export const ResizableImage = Image.extend({
           if (value != null) el.setAttribute(key, value)
           else el.removeAttribute(key)
         })
+        const w = updatednode.attrs.width
+        const h = updatednode.attrs.height
+        el.style.width = w ? `${Math.round(w)}px` : ''
+        el.style.height = h ? `${Math.round(h)}px` : ''
+        if (nodeview) {
+          nodeview.initialWidth = w ? Math.round(w) : 0
+          nodeview.initialHeight = h ? Math.round(h) : 0
+        }
         syncimagesource(newhtmlattributes.src)
+        previoussrc = nextsrc
         previoushtmlattributes = newhtmlattributes
         return true
       }
 
-      const nodeview = new CustomResizableNodeView({
+      nodeview = new CustomResizableNodeView({
         element: el,
         editor,
         node,

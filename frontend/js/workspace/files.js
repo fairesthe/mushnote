@@ -1399,6 +1399,17 @@ export function initfiles() {
     }
     if (e.detail?.action === 'edit' && e.detail?.note_id) {
       schedulepreviewreload(e.detail.note_id)
+      if (/\.svg$/i.test(e.detail.note_id)) {
+        const encoded = encodeURIComponent(e.detail.note_id)
+        const stamp = Date.now()
+        document.querySelectorAll('.tiptap-editor img').forEach((img) => {
+          const cur = img.getAttribute('src') || ''
+          if (cur.includes(encoded) || cur.includes(e.detail.note_id)) {
+            const cleaned = cur.replace(/([?&])v=\d+/g, '$1').replace(/[?&]$/, '')
+            img.src = `${cleaned}${cleaned.includes('?') ? '&' : '?'}v=${stamp}`
+          }
+        })
+      }
     }
     if (e.detail?.action === 'move' && e.detail?.old_id && e.detail?.note_id) {
       remapmovedpath(e.detail.old_id, e.detail.note_id, Boolean(e.detail.is_folder))

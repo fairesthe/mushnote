@@ -135,6 +135,7 @@ function servesvgfile(filepath, req, res) {
   }
 
   res.setHeader('Content-Type', 'image/svg+xml')
+  res.setHeader('Cache-Control', 'no-store')
   return res.send(svgtext)
 }
 

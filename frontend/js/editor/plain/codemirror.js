@@ -127,6 +127,16 @@ export function initcodemirror() {
         cmIndentWithTab
       ]),
       CMEditorView.domEventHandlers({
+        // ctrl+k selects the current line --------------------
+        keydown(event, view) {
+          if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
+            event.preventDefault()
+            const line = view.state.doc.lineAt(view.state.selection.main.head)
+            view.dispatch({ selection: { anchor: line.from, head: line.to } })
+            return true
+          }
+          return false
+        },
         // stash selection before right click collapses the caret --------------------
         mousedown(event, view) {
           if (event.button !== 2) return false

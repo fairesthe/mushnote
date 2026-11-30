@@ -283,9 +283,15 @@ export function inittiptapeditor() {
           }
         }
 
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
           event.preventDefault()
-          handletoolbaraction('link')
+          const { $head } = view.state.selection
+          let depth = $head.depth
+          while (depth > 0 && !$head.node(depth).isTextblock) depth--
+          if (depth > 0) {
+            const tr = view.state.tr.setSelection(TextSelection.create(view.state.doc, $head.start(depth), $head.end(depth)))
+            view.dispatch(tr)
+          }
           return true
         }
         return false
