@@ -41,6 +41,7 @@ async function checkextensionupdate(force = false) {
 chrome.runtime.onStartup?.addListener(() => {
   checkextensionupdate(true)
   connectrelay()
+  cleanupmushnotetabs()
 })
 
 // desktop-to-mobile websocket relay with mv3 alarm keepalive --------------------
@@ -136,6 +137,36 @@ function mapaccenttogroupcolor(accent) {
     if (r > 200 && b > 150) return 'pink'
   }
   return 'grey'
+}
+
+// merge duplicate mushnote groups per window and close orphaned READ tabs on startup --------------------
+async function cleanupmushnotetabs() {
+  try {
+    const groups = await chrome.tabGroups.query({ title: GROUP_TITLE })
+    if (!groups.length) return
+    const bywindow = new Map()
+    for (const g of groups) {
+      if (!bywindow.has(g.windowId)) bywindow.set(g.windowId, [])
+      bywindow.get(g.windowId).push(g)
+    }
+    for (const [windowId, wgroups] of bywindow.entries()) {
+      const primaryid = wgroups[0].id
+      const tabs = await chrome.tabs.query({ windowId })
+      const readids = []
+      const mergeids = []
+      const groupidset = new Set(wgroups.map((g) => g.id))
+      for (const t of tabs) {
+        if (!groupidset.has(t.groupId)) continue
+        if (t.title && t.title.startsWith('READ: ')) {
+          readids.push(t.id)
+        } else if (t.groupId !== primaryid) {
+          mergeids.push(t.id)
+        }
+      }
+      if (readids.length) await chrome.tabs.remove(readids).catch(() => {})
+      if (mergeids.length) await chrome.tabs.group({ tabIds: mergeids, groupId: primaryid }).catch(() => {})
+    }
+  } catch {}
 }
 
 // find or create the mushnote tab group in a window --------------------
