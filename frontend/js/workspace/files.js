@@ -1234,8 +1234,143 @@ export function initfiles() {
   }
   syncfolderupbutton()
 
-  // cancel cut or multi select on escape --------------------
+  function getkeyboardtargets() {
+    const menuopen = Boolean(contextmenu && !contextmenu.classList.contains('hidden'))
+    if (selecteditems.size > 0) return Array.from(selecteditems.values()).map((t) => ({ ...t }))
+    if (menuopen) return getoperationtargets()
+    return []
+  }
+
+  function setfileclipboard(action, targets) {
+    if (!targets.length) return
+    closecontextmenu()
+    clipboard = { action, items: targets.map((t) => ({ ...t })) }
+    clearfileselection()
+    updatecutrows()
+  }
+
+  async function pastefileclipboard(targetdestfolder) {
+    if (!clipboard?.items?.length) return
+    const items = clipboard.items.map((t) => ({ ...t }))
+    const action = clipboard.action
+    closecontextmenu()
+
+    try {
+      for (const item of items) {
+        const isfile = item.type === 'file'
+        const basename = item.path.split('/').pop()
+        const destpath = targetdestfolder ? `${targetdestfolder}/${basename}` : basename
+        if (action === 'cut') {
+          await moveitemtofolder(item.path, isfile, targetdestfolder)
+        } else if (action === 'copy') {
+          await api('/api/note/copy', {
+            method: 'POST',
+            body: JSON.stringify({
+              source: item.path,
+              destination: targetdestfolder ? `${targetdestfolder}/` : destpath
+            })
+          })
+        }
+      }
+      if (action === 'cut') {
+        clipboard = null
+        updatecutrows()
+      }
+      await loadnotes()
+    } catch (err) {
+      alert(`paste failed: ${err.message}`)
+    }
+  }
+
+  async function deletefiletargets(targets) {
+    if (!targets.length) return
+    closecontextmenu()
+
+    const label = targets.length === 1
+      ? `delete "${targets[0].path}"?`
+      : `delete ${targets.length} items?`
+    if (!confirm(`are you sure you want to ${label}`)) return
+
+    try {
+      for (const item of targets) {
+        if (item.type === 'folder') {
+          await api(`/api/folder?path=${encodeURIComponent(item.path)}`, { method: 'DELETE' })
+          const prefix = `${item.path}/`
+          const tabsremaining = state.opentabs.filter((t) => !t.startsWith(prefix) && t !== item.path)
+          if (tabsremaining.length !== state.opentabs.length) {
+            state.opentabs = tabsremaining
+            if (state.activenoteid && (state.activenoteid.startsWith(prefix) || state.activenoteid === item.path)) {
+              if (tabsremaining.length > 0) {
+                opennote(tabsremaining[0], { force: true, replacecurrent: false, switchfolder: false })
+              } else {
+                closenote()
+              }
+            }
+            rendertabs()
+            saveworkspacestate()
+          }
+        } else {
+          await api(`/api/note?id=${encodeURIComponent(item.path)}`, { method: 'DELETE' })
+          closetab(item.path)
+        }
+        if (clipboard?.items?.some((c) => c.path === item.path || c.path.startsWith(`${item.path}/`))) {
+          clipboard.items = clipboard.items.filter((c) => c.path !== item.path && !c.path.startsWith(`${item.path}/`))
+          if (!clipboard.items.length) clipboard = null
+        }
+        selecteditems.delete(item.path)
+      }
+      updatecutrows()
+      updateselectionrows()
+      await loadnotes()
+    } catch (err) {
+      alert(`delete failed: ${err.message}`)
+    }
+  }
+
+  // file menu keyboard shortcuts: ctrl+x cut, ctrl+c copy, ctrl+v paste, f2 rename, delete, escape --------------------
   document.addEventListener('keydown', (e) => {
+    const ineditable = Boolean(e.target.closest?.('input, textarea, [contenteditable="true"], .ProseMirror, .cm-editor'))
+    const mod = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey
+    const key = e.key.toLowerCase()
+
+    if (!ineditable && mod && (key === 'x' || key === 'c')) {
+      if (window.getSelection?.()?.toString()) return
+      const targets = getkeyboardtargets()
+      if (!targets.length) return
+      e.preventDefault()
+      setfileclipboard(key === 'x' ? 'cut' : 'copy', targets)
+      return
+    }
+
+    if (!ineditable && mod && key === 'v') {
+      if (!clipboard?.items?.length) return
+      e.preventDefault()
+      pastefileclipboard(workingfolder())
+      return
+    }
+
+    if (!ineditable && e.key === 'F2') {
+      if (selecteditems.size === 1) {
+        const only = Array.from(selecteditems.values())[0]
+        contexttargetnoteid = only.type === 'file' ? only.path : null
+        contexttargetfolder = only.type === 'folder' ? only.path : null
+        e.preventDefault()
+        startrowrename()
+      } else if (contextmenu && !contextmenu.classList.contains('hidden')) {
+        e.preventDefault()
+        startrowrename()
+      }
+      return
+    }
+
+    if (!ineditable && e.key === 'Delete') {
+      const targets = getkeyboardtargets()
+      if (!targets.length) return
+      e.preventDefault()
+      deletefiletargets(targets)
+      return
+    }
+
     if (e.key !== 'Escape') return
     let changed = false
     if (clipboard && clipboard.action === 'cut') {
@@ -1414,61 +1549,21 @@ export function initfiles() {
   // cut listener --------------------
   if (ctxitemcut) {
     ctxitemcut.addEventListener('click', () => {
-      const targets = getoperationtargets()
-      if (!targets.length) return
-      closecontextmenu()
-      clipboard = { action: 'cut', items: targets.map((t) => ({ ...t })) }
-      clearfileselection()
-      updatecutrows()
+      setfileclipboard('cut', getoperationtargets())
     })
   }
 
   // copy listener --------------------
   if (ctxitemcopy) {
     ctxitemcopy.addEventListener('click', () => {
-      const targets = getoperationtargets()
-      if (!targets.length) return
-      closecontextmenu()
-      clipboard = { action: 'copy', items: targets.map((t) => ({ ...t })) }
-      clearfileselection()
-      updatecutrows()
+      setfileclipboard('copy', getoperationtargets())
     })
   }
 
   // paste listener --------------------
   if (ctxitempaste) {
-    ctxitempaste.addEventListener('click', async () => {
-      if (!clipboard?.items?.length) return
-      const targetdestfolder = contexttargetfolder || workingfolder()
-      const items = clipboard.items.map((t) => ({ ...t }))
-      const action = clipboard.action
-      closecontextmenu()
-
-      try {
-        for (const item of items) {
-          const isfile = item.type === 'file'
-          const basename = item.path.split('/').pop()
-          const destpath = targetdestfolder ? `${targetdestfolder}/${basename}` : basename
-          if (action === 'cut') {
-            await moveitemtofolder(item.path, isfile, targetdestfolder)
-          } else if (action === 'copy') {
-            await api('/api/note/copy', {
-              method: 'POST',
-              body: JSON.stringify({
-                source: item.path,
-                destination: targetdestfolder ? `${targetdestfolder}/` : destpath
-              })
-            })
-          }
-        }
-        if (action === 'cut') {
-          clipboard = null
-          updatecutrows()
-        }
-        await loadnotes()
-      } catch (err) {
-        alert(`paste failed: ${err.message}`)
-      }
+    ctxitempaste.addEventListener('click', () => {
+      pastefileclipboard(contexttargetfolder || workingfolder())
     })
   }
 
@@ -1481,50 +1576,8 @@ export function initfiles() {
 
   // delete note or multi selection listener --------------------
   if (ctxitemdelete) {
-    ctxitemdelete.addEventListener('click', async () => {
-      const targets = getoperationtargets()
-      if (!targets.length) return
-      closecontextmenu()
-
-      const label = targets.length === 1
-        ? `delete "${targets[0].path}"?`
-        : `delete ${targets.length} items?`
-      if (!confirm(`are you sure you want to ${label}`)) return
-
-      try {
-        for (const item of targets) {
-          if (item.type === 'folder') {
-            await api(`/api/folder?path=${encodeURIComponent(item.path)}`, { method: 'DELETE' })
-            const prefix = `${item.path}/`
-            const tabsremaining = state.opentabs.filter((t) => !t.startsWith(prefix) && t !== item.path)
-            if (tabsremaining.length !== state.opentabs.length) {
-              state.opentabs = tabsremaining
-              if (state.activenoteid && (state.activenoteid.startsWith(prefix) || state.activenoteid === item.path)) {
-                if (tabsremaining.length > 0) {
-                  opennote(tabsremaining[0], { force: true, replacecurrent: false, switchfolder: false })
-                } else {
-                  closenote()
-                }
-              }
-              rendertabs()
-              saveworkspacestate()
-            }
-          } else {
-            await api(`/api/note?id=${encodeURIComponent(item.path)}`, { method: 'DELETE' })
-            closetab(item.path)
-          }
-          if (clipboard?.items?.some((c) => c.path === item.path || c.path.startsWith(`${item.path}/`))) {
-            clipboard.items = clipboard.items.filter((c) => c.path !== item.path && !c.path.startsWith(`${item.path}/`))
-            if (!clipboard.items.length) clipboard = null
-          }
-          selecteditems.delete(item.path)
-        }
-        updatecutrows()
-        updateselectionrows()
-        await loadnotes()
-      } catch (err) {
-        alert(`delete failed: ${err.message}`)
-      }
+    ctxitemdelete.addEventListener('click', () => {
+      deletefiletargets(getoperationtargets())
     })
   }
 
