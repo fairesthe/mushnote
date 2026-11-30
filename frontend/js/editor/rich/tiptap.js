@@ -200,12 +200,14 @@ export function inittiptapeditor() {
             }
           }
 
-          event.preventDefault()
-          event.stopPropagation()
-
           const coords = view.posAtCoords({ left: event.clientX, top: event.clientY })
           const intable = Boolean(event.target?.closest?.('table'))
           const selectionempty = view.state.selection.empty
+
+          if (intable) {
+            event.preventDefault()
+            event.stopPropagation()
+          }
 
           // keep an existing text selection; only move the caret when it was empty
           // table actions can retarget via the stored click pos when needed --------------------
@@ -275,8 +277,12 @@ export function inittiptapeditor() {
           }
 
           const ref = imgref || geteditorselectionreference()
-          openeditorselectionmenu(event.clientX, event.clientY, ref, { intable, tablepos })
-          return true
+          if (intable) {
+            openeditorselectionmenu(event.clientX, event.clientY, ref, { intable: true, tablepos })
+            return true
+          }
+          window.__mushnotePendingContextRef = { ref, at: Date.now() }
+          return false
         },
         auxclick: (view, event) => {
           if (event.button !== 1) return false

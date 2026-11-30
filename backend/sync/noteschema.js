@@ -231,7 +231,8 @@ export const InlineMath = BaseInlineMath.extend({
     return {
       markdown: {
         serialize(state, node) {
-          state.write(`$${node.attrs.latex}$`)
+          const latex = String(node.attrs.latex || '').replace(/\\n(?![a-zA-Z])/g, '\n')
+          state.write(`$${latex}$`)
         },
         parse: {
           setup(md) {
@@ -302,7 +303,7 @@ export const BlockMath = BaseBlockMath.extend({
     return {
       markdown: {
         serialize(state, node) {
-          const latex = String(node.attrs.latex || '').trim()
+          const latex = String(node.attrs.latex || '').replace(/\\n(?![a-zA-Z])/g, '\n').trim()
           state.write(`$$\n${latex}\n$$`)
           state.closeBlock(node)
         }

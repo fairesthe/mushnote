@@ -586,7 +586,7 @@ function ensurecontextmenu(ainame = 'AI') {
     chrome.contextMenus.create({
       id: 'mushnote-ask-ai',
       title: `Ask ${ainame}`,
-      contexts: ['selection']
+      contexts: ['selection', 'image']
     })
   })
 }
@@ -600,10 +600,12 @@ chrome.runtime.onInstalled.addListener(async () => {
 
 if (chrome.contextMenus) {
   chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-    if (info.menuItemId !== 'mushnote-ask-ai' || !info.selectionText || !tab?.id) return
+    if (info.menuItemId !== 'mushnote-ask-ai' || !tab?.id) return
+    if (!info.selectionText && !info.srcUrl) return
     const payload = {
       type: 'MUSHNOTE_ASK_SELECTION',
-      text: info.selectionText,
+      text: info.selectionText || '',
+      srcUrl: info.srcUrl || '',
       url: tab.url || '',
       title: tab.title || ''
     }

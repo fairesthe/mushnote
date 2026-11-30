@@ -147,17 +147,12 @@ export function initcodemirror() {
           if (document.body?.classList.contains('is-mobile')) return false
           // consume keep flag whether caret moved or not --------------------
           ed.cmkeepselectionpin = false
-          event.preventDefault()
           let ref = null
           try {
             ref = geteditorselectionreference()
           } catch {}
-          try {
-            openeditorselectionmenu(event.clientX, event.clientY, ref)
-          } catch (err) {
-            console.error('code context menu failed', err)
-          }
-          return true
+          window.__mushnotePendingContextRef = { ref, at: Date.now() }
+          return false
         },
         paste(event, view) {
           const items = event.clipboardData?.items

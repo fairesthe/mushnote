@@ -210,11 +210,6 @@ export function initeditorlinkevents() {
         return
       }
     }
-
-    e.preventDefault()
-    e.stopPropagation()
-    const ref = geteditorselectionreference()
-    openeditorselectionmenu(e.clientX, e.clientY, ref)
   })
 
   // middle click opens note link in new tab --------------------
@@ -266,22 +261,11 @@ export function initeditorlinkevents() {
       editorcontainer.classList.remove('drag-over')
     })
 
-    editorcontainer.addEventListener('contextmenu', (e) => {
-      if (document.body?.classList.contains('is-mobile')) return
-      if (ismarkdownfile(state.activenoteid) && ed.tiptapinstance) return
-      e.preventDefault()
-      e.stopPropagation()
-      const ref = geteditorselectionreference()
-      openeditorselectionmenu(e.clientX, e.clientY, ref)
-    })
-
     if (noteeditor) {
-      noteeditor.addEventListener('contextmenu', (e) => {
+      noteeditor.addEventListener('contextmenu', () => {
         if (document.body?.classList.contains('is-mobile')) return
-        e.preventDefault()
-        e.stopPropagation()
         const ref = geteditorselectionreference()
-        openeditorselectionmenu(e.clientX, e.clientY, ref)
+        window.__mushnotePendingContextRef = { ref, at: Date.now() }
       })
     }
 

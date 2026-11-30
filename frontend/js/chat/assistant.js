@@ -2381,7 +2381,15 @@ export function initassistant() {
 
 // accept highlighted selection references from the chrome extension context menu --------------------
 window.addEventListener('message', (e) => {
-  if (e.source !== window || e.data?.type !== 'MUSHNOTE_ASK_SELECTION' || !e.data.text) return
+  if (e.source !== window || e.data?.type !== 'MUSHNOTE_ASK_SELECTION') return
+  const pending = window.__mushnotePendingContextRef
+  if (pending && pending.ref && Date.now() - pending.at < 10000) {
+    window.__mushnotePendingContextRef = null
+    window.dispatchEvent(new CustomEvent('mushnote-add-ai-reference', { detail: pending.ref }))
+    if (aiinput) aiinput.focus()
+    return
+  }
+  if (!e.data.text) return
   addreferenceattachment({
     refKind: 'selection',
     path: e.data.url || 'webpage',
