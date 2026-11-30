@@ -382,7 +382,7 @@ function initdesktopgate() {
     { text: 'click extract all in file explorer (you may have to widen the window to see the button)', img: '/resources/instructions/step2.png' },
     { text: 'click extract in extract tool', img: '/resources/instructions/step3.png' },
     { text: 'navigate to your extensions page:', copyUrl: extpageurl },
-    { text: 'click developer mode toggle', img: '/resources/instructions/step5.png' },
+    { text: 'ensure developer mode is ON', img: '/resources/instructions/step5.png' },
     { text: 'click "load unpacked"', img: '/resources/instructions/step6.png' },
     { text: 'navigate to downloads (or wherever it was saved), click extracted folder, click "select folder"', img: '/resources/instructions/step7.png' },
     { text: 'congratulations! you have mushnote!', img: '/resources/instructions/step8.png' }
