@@ -245,8 +245,8 @@ function collectfilesrecursive(dir, prefix = '') {
   return out
 }
 
-function buildzipbuffer(dir) {
-  const files = collectfilesrecursive(dir)
+function buildzipbuffer(dir, rootfolder = '') {
+  const files = collectfilesrecursive(dir, rootfolder)
   const localparts = []
   const centralparts = []
   let offset = 0
@@ -320,10 +320,10 @@ app.get('/api/extension/download', (req, res) => {
   }
   try {
     if (cachedextzip.version !== safeversion || !cachedextzip.buffer) {
-      cachedextzip = { version: safeversion, buffer: buildzipbuffer(extdir) }
+      cachedextzip = { version: safeversion, buffer: buildzipbuffer(extdir, 'mushnote-extension') }
     }
     res.setHeader('Content-Type', 'application/zip')
-    res.setHeader('Content-Disposition', `attachment; filename="mushnote-extension-v${safeversion}.zip"`)
+    res.setHeader('Content-Disposition', 'attachment; filename="mushnote-extension.zip"')
     res.send(cachedextzip.buffer)
   } catch (err) {
     res.status(500).type('text/plain').send(err.message || 'failed to package extension')

@@ -376,22 +376,62 @@ function initdesktopgate() {
   let guideopenwidth = window.innerWidth
   let guideopenheight = window.innerHeight
 
-  const installsteps = [
-    { text: '(optional) click the "restore" button in the title bar to make the window smaller to ease installation', img: '/resources/instructions/step0.png' },
-    { text: 'open download in downloads list', img: '/resources/instructions/step1.png' },
-    { text: 'click extract all in file explorer (you may have to widen the window to see the button)', img: '/resources/instructions/step2.png' },
-    { text: 'click extract in extract tool', img: '/resources/instructions/step3.png' },
+  const freshsteps = [
+    { text: '(optional) click the "restore" button in the title bar to make the window smaller to ease installation', img: '/resources/instructions/chrome/step0.png' },
+    { text: 'open download in downloads list', img: '/resources/instructions/chrome/step1.png' },
+    { text: 'click extract all in file explorer (you may have to widen the window to see the button)', img: '/resources/instructions/chrome/step2.png' },
+    { text: 'click browse in windows extract', img: '/resources/instructions/chrome/step3-a.png' },
+    { text: 'click documents (or folder of choosing), then hit select folder', img: '/resources/instructions/chrome/step3-b.png' },
+    { text: 'hit extract', img: '/resources/instructions/chrome/step3-c.png' },
     { text: 'navigate to your extensions page:', copyUrl: extpageurl },
-    { text: 'ensure developer mode is ON', img: '/resources/instructions/step5.png' },
-    { text: 'click "load unpacked"', img: '/resources/instructions/step6.png' },
-    { text: 'navigate to downloads (or wherever it was saved), click extracted folder, click "select folder"', img: '/resources/instructions/step7.png' },
-    { text: 'congratulations! you have mushnote!', img: '/resources/instructions/step8.png' }
+    ...(isfirefox
+      ? [
+          { text: 'click "load temporary add-on..." (screenshot shows chrome)', img: '/resources/instructions/chrome/step6.png' },
+          { text: 'navigate to documents (or wherever it was saved), open mushnote-extension, and select manifest.json (screenshot shows chrome)', img: '/resources/instructions/chrome/step7.png' }
+        ]
+      : [
+          { text: 'ensure developer mode is ON', img: '/resources/instructions/chrome/step5.png' },
+          { text: 'click "load unpacked"', img: '/resources/instructions/chrome/step6.png' },
+          { text: 'navigate to documents (or wherever it was saved), click extracted mushnote-extension folder, click "select folder"', img: '/resources/instructions/chrome/step7.png' }
+        ]),
+    { text: 'mushnote is ready!', img: '/resources/productshot.png' }
   ]
 
+  const updatesteps = [
+    { text: '(optional) click the "restore" button in the title bar to make the window smaller to ease installation', img: '/resources/instructions/chrome/update/step0.png' },
+    { text: 'open download in downloads list', img: '/resources/instructions/chrome/update/step1.png' },
+    { text: 'click extract all in file explorer (you may have to widen the window to see the button)', img: '/resources/instructions/chrome/update/step2.png' },
+    { text: 'click browse in windows extract', img: '/resources/instructions/chrome/update/step3-a.png' },
+    { text: 'click documents (or folder where mushnote-extension is saved), then hit select folder', img: '/resources/instructions/chrome/update/step3-b.png' },
+    { text: 'hit extract', img: '/resources/instructions/chrome/update/step3-c.png' },
+    { text: 'click "replace the files in the destination"', img: '/resources/instructions/chrome/update/step3-d.png' },
+    { text: 'navigate to your extensions page:', copyUrl: extpageurl },
+    ...(isfirefox
+      ? [
+          { text: 'click the reload button on the mushnote add-on card (screenshot shows chrome)', img: '/resources/instructions/chrome/update/step6.png' }
+        ]
+      : [
+          { text: 'ensure developer mode is ON', img: '/resources/instructions/chrome/update/step5.png' },
+          { text: 'click the refresh button on the mushnote extension card', img: '/resources/instructions/chrome/update/step6.png' }
+        ]),
+    { text: 'mushnote is ready!', img: '/resources/productshot.png' }
+  ]
+
+  function isupdatemode() {
+    const hasupdate = Boolean(installedversion && latestversion && compareextversions(latestversion, installedversion) > 0)
+    return isupdateview || hasupdate
+  }
+
+  function getactivesteps() {
+    return isupdatemode() ? updatesteps : freshsteps
+  }
+
   function renderguidestep() {
-    const step = installsteps[guidestepidx]
+    const steps = getactivesteps()
+    if (guidestepidx >= steps.length) guidestepidx = steps.length - 1
+    const step = steps[guidestepidx]
     if (!step) return
-    if (guidestepnum) guidestepnum.textContent = `[${guidestepidx}/${installsteps.length - 1}]`
+    if (guidestepnum) guidestepnum.textContent = `[${guidestepidx}/${steps.length - 1}]`
     if (guidesteptext) {
       guidesteptext.textContent = step.text
       guidesteptext.style.textAlign = step.copyUrl ? 'center' : ''
@@ -417,17 +457,17 @@ function initdesktopgate() {
       prevstepbtn.style.opacity = guidestepidx === 0 ? '0.45' : '1'
     }
     if (nextstepbtn) {
-      nextstepbtn.textContent = guidestepidx === installsteps.length - 1 ? 'refresh page' : 'next step'
+      nextstepbtn.textContent = guidestepidx === steps.length - 1 ? 'refresh page' : 'next step'
     }
   }
 
   function setguideopen(open) {
     guidecard?.classList.toggle('hidden', !open)
     dlwrap?.classList.toggle('hidden', open)
+    descel?.classList.toggle('hidden', open || isupdatemode())
     mobilepromo?.classList.toggle('hidden', open)
     if (continuebtn) {
-      const hasupdate = Boolean(installedversion && latestversion && compareextversions(latestversion, installedversion) > 0)
-      continuebtn.classList.toggle('hidden', open || !(isupdateview || hasupdate))
+      continuebtn.classList.toggle('hidden', open || !isupdatemode())
     }
     if (howtoarrow) {
       howtoarrow.style.transform = open ? 'rotate(90deg)' : 'rotate(0deg)'
@@ -435,7 +475,8 @@ function initdesktopgate() {
   }
 
   function openguide(stepidx = 0) {
-    guidestepidx = Math.max(0, Math.min(installsteps.length - 1, stepidx))
+    const steps = getactivesteps()
+    guidestepidx = Math.max(0, Math.min(steps.length - 1, stepidx))
     guideopenwidth = window.innerWidth
     guideopenheight = window.innerHeight
     renderguidestep()
@@ -470,7 +511,8 @@ function initdesktopgate() {
   })
 
   nextstepbtn?.addEventListener('click', () => {
-    if (guidestepidx < installsteps.length - 1) {
+    const steps = getactivesteps()
+    if (guidestepidx < steps.length - 1) {
       guidestepidx += 1
       renderguidestep()
     } else {
@@ -479,13 +521,13 @@ function initdesktopgate() {
   })
 
   copyurlbtn?.addEventListener('click', async () => {
-    const step = installsteps[guidestepidx]
+    const step = getactivesteps()[guidestepidx]
     if (!step?.copyUrl) return
     try {
       await navigator.clipboard.writeText(step.copyUrl)
       copyurlbtn.textContent = 'copied!'
       setTimeout(() => {
-        if (installsteps[guidestepidx]?.copyUrl) {
+        if (getactivesteps()[guidestepidx]?.copyUrl) {
           copyurlbtn.textContent = 'copy url'
         }
       }, 1500)
@@ -498,22 +540,18 @@ function initdesktopgate() {
 
     if (titleel) {
       if (showupdate) {
-        titleel.textContent = 'extension update available'
+        titleel.textContent = (installedversion && latestversion)
+          ? `extension update available (v${installedversion} --> v${latestversion})`
+          : 'extension update available'
       } else {
         titleel.textContent = isfirefox ? 'install the firefox extension' : 'install the chrome extension'
       }
     }
 
+    const guideopen = Boolean(guidecard && !guidecard.classList.contains('hidden'))
     if (descel) {
-      if (showupdate && latestversion) {
-        descel.textContent = installedversion
-          ? `version v${latestversion} is available (installed: v${installedversion}). download the new zip and reload the extension.`
-          : `version v${latestversion} is available. download the new zip and reload the extension.`
-      } else if (showupdate) {
-        descel.textContent = 'a newer version of the mushnote extension is available. download the zip and reload the extension.'
-      } else {
-        descel.textContent = 'mushnote on desktop runs through the browser extension for tab grouping, live web search, and page reading.'
-      }
+      descel.classList.toggle('hidden', guideopen || showupdate)
+      descel.textContent = 'mushnote on desktop runs through the browser extension for tab grouping, live web search, and page reading.'
     }
 
     if (dlbtn) {
@@ -521,7 +559,6 @@ function initdesktopgate() {
     }
 
     if (continuebtn) {
-      const guideopen = Boolean(guidecard && !guidecard.classList.contains('hidden'))
       continuebtn.classList.toggle('hidden', guideopen || !showupdate)
     }
   }
