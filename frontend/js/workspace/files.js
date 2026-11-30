@@ -947,7 +947,7 @@ async function submitrowedit() {
       roweditpending = null
       roweditsubmitting = false
       await loadnotes()
-      await opennote(createdid, { newtab: true, force: true })
+      await opennote(createdid, { replacecurrent: true, force: true })
       return
     }
 

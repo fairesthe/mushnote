@@ -100,6 +100,9 @@ function handlevaultsocketmessage(data = {}) {
         newfilename = `${newfilename}.md`
       }
       document.title = `${newfilename} - mushnote`
+      if (window.location.pathname.startsWith('/editor/')) {
+        window.history.replaceState({}, '', `/editor/${encodeURI(newid)}`)
+      }
     }
     if (modified) {
       remaptabhistory(oldid, newid)
