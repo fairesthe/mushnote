@@ -1,9 +1,8 @@
 import http from 'node:http'
-import os from 'node:os'
 import path from 'node:path'
 import fs from 'node:fs'
-import { execFileSync, spawn } from 'node:child_process'
-import sevenBin from '7zip-bin'
+import zlib from 'node:zlib'
+import { execFileSync } from 'node:child_process'
 import express from 'express'
 import { WebSocketServer } from 'ws'
 import { loadconfig, saveconfig, getvaultpath, gethistorypath, getrootdir } from './core/config.js'
@@ -235,32 +234,97 @@ app.get('/api/extension/version', (req, res) => {
   res.json({ version: readextensionversion() })
 })
 
-app.get('/api/extension/download', async (req, res) => {
+function collectfilesrecursive(dir, prefix = '') {
+  const out = []
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+    const abs = path.join(dir, entry.name)
+    if (entry.isDirectory()) out.push(...collectfilesrecursive(abs, rel))
+    else if (entry.isFile()) out.push({ name: rel, abs })
+  }
+  return out
+}
+
+function buildzipbuffer(dir) {
+  const files = collectfilesrecursive(dir)
+  const localparts = []
+  const centralparts = []
+  let offset = 0
+
+  for (const f of files) {
+    const raw = fs.readFileSync(f.abs)
+    const compressed = zlib.deflateRawSync(raw)
+    const crc = zlib.crc32(raw) >>> 0
+    const namebuf = Buffer.from(f.name, 'utf8')
+
+    const local = Buffer.alloc(30)
+    local.writeUInt32LE(0x04034b50, 0)
+    local.writeUInt16LE(20, 4)
+    local.writeUInt16LE(0x0800, 6)
+    local.writeUInt16LE(8, 8)
+    local.writeUInt16LE(0, 10)
+    local.writeUInt16LE(0, 12)
+    local.writeUInt32LE(crc, 14)
+    local.writeUInt32LE(compressed.length, 18)
+    local.writeUInt32LE(raw.length, 22)
+    local.writeUInt16LE(namebuf.length, 26)
+    local.writeUInt16LE(0, 28)
+
+    localparts.push(local, namebuf, compressed)
+
+    const central = Buffer.alloc(46)
+    central.writeUInt32LE(0x02014b50, 0)
+    central.writeUInt16LE(20, 4)
+    central.writeUInt16LE(20, 6)
+    central.writeUInt16LE(0x0800, 8)
+    central.writeUInt16LE(8, 10)
+    central.writeUInt16LE(0, 12)
+    central.writeUInt16LE(0, 14)
+    central.writeUInt32LE(crc, 16)
+    central.writeUInt32LE(compressed.length, 20)
+    central.writeUInt32LE(raw.length, 24)
+    central.writeUInt16LE(namebuf.length, 28)
+    central.writeUInt16LE(0, 30)
+    central.writeUInt16LE(0, 32)
+    central.writeUInt16LE(0, 34)
+    central.writeUInt16LE(0, 36)
+    central.writeUInt32LE(0, 38)
+    central.writeUInt32LE(offset, 42)
+
+    centralparts.push(central, namebuf)
+    offset += local.length + namebuf.length + compressed.length
+  }
+
+  const centralbuf = Buffer.concat(centralparts)
+  const eocd = Buffer.alloc(22)
+  eocd.writeUInt32LE(0x06054b50, 0)
+  eocd.writeUInt16LE(0, 4)
+  eocd.writeUInt16LE(0, 6)
+  eocd.writeUInt16LE(files.length, 8)
+  eocd.writeUInt16LE(files.length, 10)
+  eocd.writeUInt32LE(centralbuf.length, 12)
+  eocd.writeUInt32LE(offset, 16)
+  eocd.writeUInt16LE(0, 20)
+
+  return Buffer.concat([...localparts, centralbuf, eocd])
+}
+
+let cachedextzip = { version: '', buffer: null }
+
+app.get('/api/extension/download', (req, res) => {
   const version = readextensionversion()
   const safeversion = version.replace(/[^0-9a-zA-Z._-]/g, '') || '0.0.0'
   const extdir = path.join(rootdir, 'extension')
   if (!fs.existsSync(extdir)) {
-    return res.status(404).json({ error: 'extension directory not found' })
+    return res.status(404).type('text/plain').send('extension directory not found')
   }
-  const zippath = path.join(os.tmpdir(), `mushnote-extension-${safeversion}.zip`)
   try {
-    if (!fs.existsSync(zippath)) {
-      await new Promise((resolve, reject) => {
-        const proc = spawn(sevenBin.path7za, ['a', '-tzip', '-y', '-bso0', '-bsp0', zippath, '*'], {
-          cwd: extdir,
-          windowsHide: true
-        })
-        let stderr = ''
-        proc.stderr.on('data', (d) => { stderr += d.toString() })
-        proc.on('error', reject)
-        proc.on('close', (code) => {
-          if (code === 0) resolve()
-          else reject(new Error(stderr.trim() || `7za exited ${code}`))
-        })
-      })
+    if (cachedextzip.version !== safeversion || !cachedextzip.buffer) {
+      cachedextzip = { version: safeversion, buffer: buildzipbuffer(extdir) }
     }
     res.setHeader('Content-Type', 'application/zip')
-    res.download(zippath, `mushnote-extension-v${safeversion}.zip`)
+    res.setHeader('Content-Disposition', `attachment; filename="mushnote-extension-v${safeversion}.zip"`)
+    res.send(cachedextzip.buffer)
   } catch (err) {
     res.status(500).type('text/plain').send(err.message || 'failed to package extension')
   }
