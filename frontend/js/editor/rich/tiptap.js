@@ -84,14 +84,6 @@ export function inittiptapeditor() {
       linkiconsextension
     ],
     editorProps: {
-      attributes: {
-        spellcheck: 'false',
-        autocorrect: 'off',
-        autocapitalize: 'off',
-        'data-gramm': 'false',
-        'data-gramm_editor': 'false',
-        'data-enable-grammarly': 'false',
-      },
       // markdown on clipboard with fences kept (esp mermaid) and normal newlines --------------------
       clipboardTextSerializer: () => {
         const editor = ed.tiptapinstance

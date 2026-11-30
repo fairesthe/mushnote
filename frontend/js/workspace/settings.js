@@ -1,4 +1,5 @@
 import { api, applytheme, parsereadingscale, resolveaccent } from '../core/api.js'
+import { setspellcheckenabled } from '../core/spellcheck.js'
 import { state } from '../core/state.js'
 import { opennote, refreshreadingscale } from '../editor/editor.js'
 
@@ -70,6 +71,7 @@ const settingsheading = document.getElementById('settings-heading')
 const formusersettings = document.getElementById('form-user-settings')
 const settingdisplayname = document.getElementById('setting-display-name')
 const settingallowmobilerelay = document.getElementById('setting-allow-mobile-relay')
+const settingspellcheck = document.getElementById('setting-spellcheck')
 const settingavatarurl = document.getElementById('setting-avatar-url')
 const settingreadingscale = document.getElementById('setting-reading-scale')
 const settingreadingscaleval = document.getElementById('setting-reading-scale-val')
@@ -298,6 +300,9 @@ async function loadusersettings(targetuserid) {
     if (settingallowmobilerelay) {
       settingallowmobilerelay.checked = prefs['allow-mobile-relay'] === true
     }
+    if (settingspellcheck) {
+      settingspellcheck.checked = prefs.spellcheck === true
+    }
     if (settingavatarurl) {
       settingavatarurl.value = cleanavatarurl(data.avatar || '')
     }
@@ -515,7 +520,8 @@ export function initsidebarsettings() {
         'bg-color': settingcolorbg.value,
         'text-color': settingcolortext.value,
         'reading-scale': settingreadingscale ? (parseInt(settingreadingscale.value, 10) || 100) : 100,
-        'allow-mobile-relay': settingallowmobilerelay ? settingallowmobilerelay.checked : false
+        'allow-mobile-relay': settingallowmobilerelay ? settingallowmobilerelay.checked : false,
+        spellcheck: settingspellcheck ? settingspellcheck.checked : false
       }
 
       const payload = {
@@ -552,6 +558,7 @@ export function initsidebarsettings() {
           if (loggedavatar && payload.avatar) loggedavatar.src = payload.avatar
 
           applytheme(prefs)
+          setspellcheckenabled(prefs.spellcheck)
         }
 
         // update password if filled --------------------

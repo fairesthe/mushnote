@@ -1,4 +1,15 @@
 const ignoreinputtypes = new Set(['checkbox', 'radio', 'range', 'color', 'file', 'hidden', 'button', 'submit'])
+let spellcheckenabled = false
+
+function isnoteeditorel(el) {
+  if (!el || el.nodeType !== 1) return false
+  return (
+    el.id === 'note-editor' ||
+    el.classList?.contains('ProseMirror') ||
+    el.classList?.contains('cm-content') ||
+    Boolean(el.closest?.('#tiptap-editor, #codemirror-editor, #plain-editor-wrap'))
+  )
+}
 
 function shouldnospell(el) {
   if (!el || el.nodeType !== 1) return false
@@ -17,6 +28,16 @@ function shouldnospell(el) {
 
 export function marknospellcheck(el) {
   if (!shouldnospell(el)) return
+  if (spellcheckenabled && isnoteeditorel(el)) {
+    el.spellcheck = true
+    el.setAttribute('spellcheck', 'true')
+    el.removeAttribute('autocorrect')
+    el.removeAttribute('autocapitalize')
+    el.removeAttribute('data-gramm')
+    el.removeAttribute('data-gramm_editor')
+    el.removeAttribute('data-enable-grammarly')
+    return
+  }
   el.spellcheck = false
   el.setAttribute('spellcheck', 'false')
   el.setAttribute('autocorrect', 'off')
@@ -24,6 +45,11 @@ export function marknospellcheck(el) {
   el.setAttribute('data-gramm', 'false')
   el.setAttribute('data-gramm_editor', 'false')
   el.setAttribute('data-enable-grammarly', 'false')
+}
+
+export function setspellcheckenabled(enabled) {
+  spellcheckenabled = Boolean(enabled)
+  scanroot(document.documentElement)
 }
 
 function scanroot(root) {

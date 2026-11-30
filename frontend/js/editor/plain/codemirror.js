@@ -108,14 +108,6 @@ export function initcodemirror() {
       cmBracketMatching(),
       cmCloseBrackets(),
       cmOneDark,
-      CMEditorView.contentAttributes.of({
-        spellcheck: 'false',
-        autocorrect: 'off',
-        autocapitalize: 'off',
-        'data-gramm': 'false',
-        'data-gramm_editor': 'false',
-        'data-enable-grammarly': 'false',
-      }),
       ed.cmlanguagecompartment.of([]),
       CMEditorView.updateListener.of((u) => {
         if (u.docChanged || u.selectionSet) updatewordcount(u.state.doc.toString())

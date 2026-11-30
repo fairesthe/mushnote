@@ -9,7 +9,7 @@ import { initlayout } from '../workspace/layout.js'
 import { initsidebarsettings } from '../workspace/settings.js'
 import { initpreview } from '../workspace/preview.js'
 import { initosfiledrop } from '../workspace/osfiledrop.js'
-import { initspellcheckdisabled } from './spellcheck.js'
+import { initspellcheckdisabled, setspellcheckenabled } from './spellcheck.js'
 import { opennote } from '../editor/editor.js'
 
 // freeze mobile vs desktop from the url before any layout work --------------------
@@ -143,6 +143,7 @@ async function boot() {
   if (loggedavatar) loggedavatar.src = res.user.avatar
   if (loggedname) loggedname.textContent = res.user.name
   applytheme(res.user.preferences)
+  setspellcheckenabled(res.user.preferences?.spellcheck === true)
 
   try {
     initlayout()
