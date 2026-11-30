@@ -341,7 +341,7 @@ function initdesktopgate() {
   const gate = document.getElementById('desktop-ext-gate')
   const titleel = document.getElementById('ext-gate-title')
   const descel = document.getElementById('ext-gate-desc')
-  const dlbtn = document.getElementById('btn-ext-download')
+  const dlbtn = document.getElementById('btn-ext-download-text') || document.getElementById('btn-ext-download')
   const stepsel = document.getElementById('ext-gate-steps')
   const continuebtn = document.getElementById('btn-ext-continue')
 

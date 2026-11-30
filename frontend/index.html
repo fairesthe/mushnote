@@ -80,7 +80,10 @@
         <p id="ext-gate-desc" style="color:var(--text-muted); font-size:13px; margin:0 0 12px;">
           mushnote on desktop runs through the browser extension for tab grouping, live web search, and page reading.
         </p>
-        <a id="btn-ext-download" href="/api/extension/download" download class="btn-primary" style="display:inline-flex; align-items:center; justify-content:center; width:100%; margin-bottom:14px; text-decoration:none; box-sizing:border-box;">download extension (.zip)</a>
+        <a id="btn-ext-download" href="/api/extension/download" download class="btn primary" style="display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-bottom:14px; text-decoration:none; box-sizing:border-box;">
+          <img src="/logo.png" alt="" style="width:18px; height:18px; object-fit:contain; flex-shrink:0;">
+          <span id="btn-ext-download-text">download extension (.zip)</span>
+        </a>
         <ol id="ext-gate-steps" style="color:var(--text-main); font-size:13px; padding-left:18px; margin:0 0 14px;">
           <li>download and unzip the extension folder</li>
           <li>open <code>chrome://extensions</code></li>
@@ -88,7 +91,7 @@
           <li>click <strong>load unpacked</strong> and select the unzipped folder</li>
           <li>refresh this page</li>
         </ol>
-        <button type="button" id="btn-ext-continue" class="btn-secondary hidden" style="width:100%; margin-bottom:14px;">continue to editor</button>
+        <button type="button" id="btn-ext-continue" class="btn secondary hidden" style="width:100%; margin-bottom:14px;">continue to editor</button>
         <div style="margin-top:6px; border:1px solid var(--border-color); border-radius:12px; padding:12px 14px; display:flex; align-items:center; gap:12px; background:rgba(255,255,255,0.03);">
           <img src="/applogo-192.png" alt="mushnote mobile" style="width:40px; height:40px; border-radius:10px; flex-shrink:0;">
           <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">

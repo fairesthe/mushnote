@@ -318,9 +318,5 @@ window.addEventListener('message', (e) => {
   if (e.data.convId === activeconversationid && !e.data.force) return
   loadconversationbyid(e.data.convId).then(() => {
     renderconversationslist()
-  }).catch(() => {
-    if (activeconversationid) {
-      window.postMessage({ type: 'MUSHNOTE_CONV_UPDATED', convId: activeconversationid }, '*')
-    }
-  })
+  }).catch(() => {})
 })

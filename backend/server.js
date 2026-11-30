@@ -259,9 +259,10 @@ app.get('/api/extension/download', async (req, res) => {
         })
       })
     }
+    res.setHeader('Content-Type', 'application/zip')
     res.download(zippath, `mushnote-extension-v${safeversion}.zip`)
   } catch (err) {
-    res.status(500).json({ error: err.message || 'failed to package extension' })
+    res.status(500).type('text/plain').send(err.message || 'failed to package extension')
   }
 })
 
