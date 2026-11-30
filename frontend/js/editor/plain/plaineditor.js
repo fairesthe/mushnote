@@ -2,7 +2,7 @@ import { api } from '../../core/api.js'
 import { state } from '../../core/state.js'
 import { schedulepreviewreload } from '../../workspace/preview.js'
 import { detectlatex, detectsvg } from '../rich/tiptap.bundle.js'
-import { ed, noteeditor, editorbackdrop } from '../editorshared.js'
+import { ed, noteeditor, editorbackdrop, updatewordcount } from '../editorshared.js'
 import { handleimagepaste, handlesvgpaste } from '../media/imageupload.js'
 import { writespotseen } from '../session.js'
 
@@ -12,6 +12,7 @@ export function initplaineditor() {
   ed.isplainbound = true
 
   noteeditor.addEventListener('input', () => {
+    updatewordcount(noteeditor.value)
     const targetnoteid = state.activenoteid
     if (!targetnoteid) return
     writespotseen(targetnoteid, noteeditor.value)
@@ -32,6 +33,10 @@ export function initplaineditor() {
       }
     }, 400)
   })
+
+  for (const evt of ['select', 'mouseup', 'keyup']) {
+    noteeditor.addEventListener(evt, () => updatewordcount())
+  }
 
   noteeditor.addEventListener('scroll', () => {
     if (editorbackdrop) {

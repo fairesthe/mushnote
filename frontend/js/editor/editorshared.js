@@ -30,6 +30,53 @@ export const remotecursormap = new Map()
 export const editorcursors = document.getElementById('editor-cursors')
 export const editorcursorscontent = document.getElementById('editor-cursors-content')
 export const editorbodyel = () => editorcursors?.closest('.editor-body') || document.querySelector('.editor-body')
+export const editorwordcount = document.getElementById('editor-word-count')
+
+const selectionicon = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h2M7 3h2M11 3h2M13 5v2M13 9v2M13 13h-2M9 13H7M5 13H3M3 11V9M3 7V5"/><path d="M5.5 6.5h5M5.5 9.5h3.5"/></svg>'
+
+export function updatewordcount(text) {
+  if (!editorwordcount) return
+  let raw = ''
+  let isselection = false
+
+  if (ed.tiptapinstance && !tiptapeditorcontainer?.classList.contains('hidden')) {
+    const { from, to, empty } = ed.tiptapinstance.state.selection
+    if (!empty) {
+      isselection = true
+      raw = ed.tiptapinstance.state.doc.textBetween(from, to, ' ')
+    } else {
+      raw = text !== undefined ? text : ed.tiptapinstance.getText()
+    }
+  } else if (ed.cmview && !codemirroreditor?.classList.contains('hidden')) {
+    const selected = ed.cmview.state.selection.ranges.filter((r) => !r.empty)
+    if (selected.length > 0) {
+      isselection = true
+      raw = selected.map((r) => ed.cmview.state.sliceDoc(r.from, r.to)).join(' ')
+    } else {
+      raw = text !== undefined ? text : ed.cmview.state.doc.toString()
+    }
+  } else if (noteeditor && !noteeditor.classList.contains('hidden')) {
+    const start = noteeditor.selectionStart
+    const end = noteeditor.selectionEnd
+    if (start !== end) {
+      isselection = true
+      raw = noteeditor.value.slice(start, end)
+    } else {
+      raw = text !== undefined ? text : noteeditor.value
+    }
+  } else if (text !== undefined) {
+    raw = text
+  }
+
+  const trimmed = String(raw || '').trim()
+  const count = trimmed ? trimmed.split(/\s+/).length : 0
+  const charcount = String(raw || '').length
+  const label = count === 1 ? '1 word' : `${count} words`
+  const charlabel = charcount === 1 ? '1 character' : `${charcount} characters`
+  editorwordcount.dataset.tip = charlabel
+  editorwordcount.removeAttribute('title')
+  editorwordcount.innerHTML = isselection ? `${selectionicon}<span>${label}</span>` : label
+}
 export const flashpluginkey = new PluginKey('flashhighlight')
 export const pinpluginkey = new PluginKey('pinnedselection')
 export const remoteselectionpluginkey = new PluginKey('remoteselection')

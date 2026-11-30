@@ -28,7 +28,7 @@ import {
   cmOneDark,
   ySyncAnnotation
 } from '../rich/tiptap.bundle.js'
-import { ed, remotecursormap } from '../editorshared.js'
+import { ed, remotecursormap, updatewordcount } from '../editorshared.js'
 import { handleimagepaste } from '../media/imageupload.js'
 import {
   getdraggeditems,
@@ -117,6 +117,9 @@ export function initcodemirror() {
         'data-enable-grammarly': 'false',
       }),
       ed.cmlanguagecompartment.of([]),
+      CMEditorView.updateListener.of((u) => {
+        if (u.docChanged || u.selectionSet) updatewordcount(u.state.doc.toString())
+      }),
       cmflashfield,
       cmpinfield,
       cmremoteselectionfield,

@@ -68,6 +68,7 @@ function vaultpreviewurl(vaultpath) {
 
 function isimageattachment(att) {
   if (!att) return false
+  if (att.type === 'reference' && att.refKind === 'selection') return false
   if (att.type === 'image' || att.mediaKind === 'image') return true
   return /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(att.path || att.name || '')
 }
@@ -361,7 +362,10 @@ export function addreferenceattachment(ref) {
     lineEnd: ref.lineEnd || null,
     role: ref.role || '',
     logIndex: ref.logIndex != null ? ref.logIndex : null,
-    timestamp: ref.timestamp || ''
+    timestamp: ref.timestamp || '',
+    mediaKind: ref.mediaKind || '',
+    mimeType: ref.mimeType || '',
+    previewUrl: ref.previewUrl || null
   })
   renderattachmentspreview()
   scheduledraftsave()

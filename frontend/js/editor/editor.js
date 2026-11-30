@@ -22,7 +22,8 @@ import {
   mediaviewervideo,
   mediaviewerpdf,
   mediaviewerfile,
-  mediaviewerfilename
+  mediaviewerfilename,
+  updatewordcount
 } from './editorshared.js'
 import {
   mediakindfromnoteid,
@@ -341,6 +342,7 @@ export async function opennote(noteid, options = {}) {
     await renderpreview(rawtargetid)
     connectnotesocket(rawtargetid)
     updateviewpagebutton()
+    updatewordcount()
     saveworkspacestate()
     return
   }
@@ -482,6 +484,7 @@ export async function opennote(noteid, options = {}) {
     }
 
     updateviewpagebutton()
+    updatewordcount()
     saveworkspacestate()
 
     // trigger print dialog once note finishes rendering if requested via ?print=1 or opts.print --------------------

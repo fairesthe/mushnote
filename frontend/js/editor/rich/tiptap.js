@@ -19,7 +19,7 @@ import {
   cmRedo,
   ySyncPluginKey
 } from './tiptap.bundle.js'
-import { ed, editortoolbar, tiptapeditorcontainer } from '../editorshared.js'
+import { ed, editortoolbar, tiptapeditorcontainer, updatewordcount } from '../editorshared.js'
 import { ismarkdownfile, geteditormarkdown, isexternalurl } from '../noteutils.js'
 import { handleimagepaste, handlesvgpaste, pickandinsertimage } from '../media/imageupload.js'
 import {
@@ -218,9 +218,63 @@ export function inittiptapeditor() {
           // keep an existing text selection; only move the caret when it was empty
           // table actions can retarget via the stored click pos when needed --------------------
           let tablepos = null
+          let imgref = null
+          const imgtarget = event.target?.closest?.('[data-resize-container], img')
+
           if (coords) {
             tablepos = coords.pos
-            if (selectionempty) {
+            if (imgtarget && selectionempty) {
+              try {
+                const $pos = view.state.doc.resolve(coords.pos)
+                const nodeafter = $pos.nodeAfter
+                const nodebefore = $pos.nodeBefore
+                const imgpos = nodeafter?.type?.name === 'image'
+                  ? coords.pos
+                  : (nodebefore?.type?.name === 'image' ? coords.pos - nodebefore.nodeSize : null)
+                const imgnode = imgpos !== null ? view.state.doc.nodeAt(imgpos) : null
+                if (imgpos !== null && imgnode?.type?.name === 'image') {
+                  view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, imgpos)))
+                  const rawsrc = String(imgnode.attrs?.src || '').trim()
+                  const alt = String(imgnode.attrs?.alt || '').trim()
+                  if (rawsrc && state.activenoteid) {
+                    let vaultpath = rawsrc
+                    if (vaultpath.startsWith('/api/raw')) {
+                      try {
+                        const u = new URL(vaultpath, window.location.origin)
+                        vaultpath = u.searchParams.get('id') || vaultpath
+                      } catch {}
+                    } else if (vaultpath.startsWith('/')) {
+                      vaultpath = vaultpath.slice(1)
+                    }
+                    const filename = vaultpath.split('/').pop()?.split('?')[0] || 'image'
+                    const before = view.state.doc.textBetween(0, imgpos, '\n')
+                    const line = (before.match(/\n/g) || []).length + 1
+                    if (/\.svg(?:[?#].*)?$/i.test(vaultpath)) {
+                      const notelabel = state.activenoteid.split('/').pop() || state.activenoteid
+                      imgref = {
+                        type: 'reference',
+                        refKind: 'selection',
+                        name: `${notelabel}:${line} (${filename})`,
+                        path: state.activenoteid,
+                        text: `![${alt || filename}](${vaultpath})`,
+                        lineStart: line,
+                        lineEnd: line
+                      }
+                    } else {
+                      const isexternal = /^https?:\/\//i.test(rawsrc)
+                      imgref = {
+                        type: 'reference',
+                        refKind: 'upload',
+                        mediaKind: 'image',
+                        name: filename,
+                        path: isexternal ? rawsrc : vaultpath,
+                        previewUrl: isexternal ? rawsrc : `/api/raw?id=${encodeURIComponent(vaultpath)}`
+                      }
+                    }
+                  }
+                }
+              } catch {}
+            } else if (selectionempty) {
               try {
                 const $pos = view.state.doc.resolve(coords.pos)
                 view.dispatch(view.state.tr.setSelection(TextSelection.near($pos)))
@@ -228,7 +282,7 @@ export function inittiptapeditor() {
             }
           }
 
-          const ref = geteditorselectionreference()
+          const ref = imgref || geteditorselectionreference()
           openeditorselectionmenu(event.clientX, event.clientY, ref, { intable, tablepos })
           return true
         },
@@ -527,6 +581,7 @@ export function inittiptapeditor() {
     },
     content: '',
     onUpdate: ({ editor }) => {
+      updatewordcount(editor.getText())
       if (ed.isremoteapplying) return
       const targetnoteid = state.activenoteid
       if (!targetnoteid) return
@@ -556,6 +611,7 @@ export function inittiptapeditor() {
       }, 400)
     },
     onSelectionUpdate: ({ editor }) => {
+      updatewordcount()
       if (editor.isFocused) {
         clearpinnededitorselection()
       }

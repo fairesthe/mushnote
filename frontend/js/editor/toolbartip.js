@@ -69,18 +69,17 @@ function showtip(btn, toolbar, clientx) {
 function ondocpointermove(e) {
   if (!tipvisible || !activetoolbar) return
 
-  // whole toolbar rect counts (buttons, gaps, spacer, blank padding) --------------------
   if (!pointintoolbar(activetoolbar, e.clientX, e.clientY)) {
     hidetip()
     return
   }
 
-  const btn = e.target.closest?.('.toolbar-btn')
-  if (btn && activetoolbar.contains(btn)) {
-    showtip(btn, activetoolbar, e.clientX)
+  const target = e.target.closest?.('[data-tip]')
+  if (target && activetoolbar.contains(target) && (target.dataset.tip || '').trim()) {
+    showtip(target, activetoolbar, e.clientX)
     return
   }
-  placetip(e.clientX, activetoolbar)
+  hidetip()
 }
 
 function bindtoolbar(toolbar) {
@@ -94,9 +93,9 @@ function bindtoolbar(toolbar) {
   })
 
   toolbar.addEventListener('pointerover', (e) => {
-    const btn = e.target.closest('.toolbar-btn')
-    if (!btn || !toolbar.contains(btn)) return
-    showtip(btn, toolbar, e.clientX)
+    const target = e.target.closest('[data-tip]')
+    if (!target || !toolbar.contains(target)) return
+    showtip(target, toolbar, e.clientX)
   })
 }
 
