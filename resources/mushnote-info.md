@@ -21,6 +21,18 @@ Mushnote is a collaborative, local-first markdown workspace with real-time multi
 ## Mobile PWA
 - On mobile, Mushnote runs as a single-tab Progressive Web App at `/mobile` (no desktop extension required), with bottom navigation (`ai`, `files`, `editor`) and push notification support.
 
+## User Configuration & Settings
+- **UI Location:** Click the user profile box at the top of the left sidebar to open **User Settings** (admins can also switch users or create/delete accounts there).
+- **Available Options** (saved in `vault/system/config.yaml` under `users.<userid>.preferences`):
+  - `name` — Display name shown in the UI and collaboration cursors.
+  - `avatar` — Avatar image path/URL (e.g. `/avatars/wyatt.png` or `/preview/...`).
+  - `reading-scale` — Editor reading scale percentage (`70` to `180`, default `100`).
+  - `bg-color`, `text-color`, `accent` — Theme hex colors (defaults `#000000`, `#ededed`, `#ffffff`).
+  - `allow-mobile-relay` — Boolean (`true`/`false`) allowing other users to use this browser for mobile search.
+  - `spellcheck` — Boolean (`true`/`false`, default `false`) enabling native browser spellcheck in the note editor.
+- **Direct AI Edits:** The AI can read `system/config.yaml` with `textfile_read` to answer config questions, or update a user's `preferences` directly with `textfile_edit_diff` (takes effect on next reload/preferences fetch).
+- **System Config (`vault/system/config.yaml`):** Top-level sections include `server` (`port`, `host`, `secret`), `vault.path`, `history.path`, `gemini` (`api_key`, `ai-username`), `location` (`city`, `units`), and `users` (`username`, `admin`, `bot`, `avatar`, `auth`, `preferences`).
+
 ## Vault & Directory Structure
 - `vault/` — All user notes, code, and media files on disk.
 - `vault/system/config.yaml` — Server, Gemini, and user account configuration.
