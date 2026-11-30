@@ -464,6 +464,15 @@ export function navigatefolder(targetfolder) {
   state.currentfolder = targetfolder
   renderfolderview()
   saveworkspacestate()
+
+  // auto-open index.md when entering a folder that contains one --------------------
+  if (targetfolder && targetfolder !== deletedtrackerid) {
+    const indexid = `${targetfolder}/index.md`
+    const indexnote = (state.allnotes || []).find((n) => isnoteidmatch(n.note_id, indexid))
+    if (indexnote && !isnoteidmatch(state.activenoteid, indexnote.note_id)) {
+      opennote(indexnote.note_id, { replacecurrent: true, switchfolder: false })
+    }
+  }
 }
 
 // deleted history tracker lives at a fake folder path --------------------
