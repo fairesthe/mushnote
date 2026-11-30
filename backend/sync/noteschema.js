@@ -216,9 +216,8 @@ export const InlineMath = BaseInlineMath.extend({
   },
   addInputRules() {
     return [
-      ...(this.parent?.() || []),
       new InputRule({
-        find: /(?:^|\s)\$([^$\n]+)\$$/,
+        find: /(?:^|\s)\$(?!\s)([^$\n]*?\S)\$$/,
         handler: ({ state, range, match }) => {
           const latex = match[1]?.trim()
           if (!latex) return null
